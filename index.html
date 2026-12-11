@@ -623,12 +623,25 @@
     </div>
   </div>
 
+  <!-- 加入行事曆 Modal -->
+  <div id="calendar-modal" class="modal-backdrop">
+    <div class="modal" style="text-align:center;">
+      <h3 id="cal-modal-title" style="color:var(--primary);">📅 加入行事曆</h3>
+      <p id="cal-modal-subtitle" class="muted"></p>
+      <div style="display:flex;flex-direction:column;gap:10px;margin:16px 0;">
+        <a id="cal-google-link" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-primary" onclick="closeCalendarModal()">📆 加入 Google 行事曆</a>
+        <button type="button" class="btn btn-outline" onclick="downloadClassIcs()">🍎 下載 Apple / 手機行事曆 (.ics)</button>
+      </div>
+      <button type="button" class="btn btn-sm" style="background:none;color:var(--muted);" onclick="closeCalendarModal()">暫時不用，關閉</button>
+    </div>
+  </div>
+
   <div class="toast-container" id="toast-container"></div>
 
   <script>
     // 請將以下兩行替換為你的 Supabase Project URL 與 anon public 金鑰
-    const DEFAULT_SUPABASE_URL = "https://sdgfbslgutxfwktihkhp.supabase.co";
-    const DEFAULT_SUPABASE_ANON_KEY = "sb_publishable_6J6jc_GLp0l1iCLu3ViVig_WHo31zXe";
+    const DEFAULT_SUPABASE_URL = "https://你的專案ID.supabase.co";
+    const DEFAULT_SUPABASE_ANON_KEY = "你的_ANON_PUBLIC_KEY";
     // 選填：若要一鍵直接開啟特定 LINE 官方帳號對話，請填入 @ 開頭的官方帳號 ID（留空則由 LINE 選擇傳送對象）
     const LINE_OA_ID = "";
 
@@ -968,6 +981,10 @@
           }
         }
 
+        const calBtn = !hasStarted
+          ? `<button class="btn btn-outline btn-sm" onclick="openCalendarModal('${c.id}', false)">📅 加入行事曆</button>`
+          : '';
+
         const qrBtn = !b.checked_in
           ? `<button class="btn btn-primary btn-sm" onclick="showStudentBookingQR('${b.id}', '${c.title.replace(/'/g, "\\'")}')">🎫 出示報到 QR Code</button>`
           : `<span class="badge badge-green">✅ 已完成報到</span>`;
@@ -982,6 +999,7 @@
                 ${isWaitlist && !b.checked_in ? '<div class="muted" style="color:var(--warn);">未報到不扣點；現場有空位時完成報到才會扣 ${c.credits_cost || 1} 點</div>' : ''}
               </div>
               <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                ${calBtn}
                 ${qrBtn}
                 ${cancelBtn}
               </div>
@@ -996,6 +1014,9 @@
       if (error) return showToast(error.message, 'error');
       showToast(data.status === 'booked' ? `預約成功！已扣除 ${data.cost || 1} 點` : '已加入候補名單（目前不扣點，報到完成才扣點）', 'success');
       await refreshAllData();
+      if (data.status === 'booked' || data.status === 'waitlist') {
+        openCalendarModal(classId, data.status);
+      }
     }
 
     async function cancelBooking(bookingId, within3h, isWaitlist) {
@@ -1009,6 +1030,18 @@
 
       const { data, error } = await supabaseClient.rpc('cancel_booking', { p_booking_id: bookingId });
       if (error) return showToast(error.message, 'error');
+      if (data.promoted_email) {
+        supabaseClient.functions.invoke('notify-waitlist-email', {
+          body: {
+            to_email: data.promoted_email,
+            full_name: data.promoted_name,
+            class_title: data.class_title,
+            class_starts_at: data.class_starts_at,
+            cost: data.cost,
+            within_3h_notice: !!data.within_3h_notice
+          }
+        }).catch(() => {});
+      }
       if (data.result === 'cancelled_within_3h') {
         showToast('已取消課程（開課前 3 小時內取消，依規定不退點）');
       } else if (data.refunded) {
@@ -1723,6 +1756,75 @@
         }
       }
       document.getElementById('student-guide-modal').classList.remove('open');
+    }
+
+    let currentCalendarClass = null;
+
+    function toCalendarUtc(dateObj) {
+      return dateObj.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+    }
+
+    function openCalendarModal(classId, afterStatus = false) {
+      const c = allClasses.find(x => x.id === classId);
+      if (!c) return;
+      currentCalendarClass = c;
+      const titleText = afterStatus === 'booked'
+        ? '🎉 預約成功！要加入行事曆嗎？'
+        : (afterStatus === 'waitlist' ? '⏳ 已加入候補！要先加入行事曆嗎？' : '📅 加入行事曆');
+      document.getElementById('cal-modal-title').textContent = titleText;
+      document.getElementById('cal-modal-subtitle').textContent = `${c.title}（${formatDateTime(c.starts_at)}）`;
+
+      const start = new Date(c.starts_at);
+      const end = new Date(start.getTime() + (c.duration_minutes || 60) * 60000);
+      const title = encodeURIComponent(`SHAKE YOGA｜${c.title}`);
+      const details = encodeURIComponent(`授課老師：${c.instructor_name}\n提醒：開課前 3 小時內取消不退點。`);
+      const dates = `${toCalendarUtc(start)}/${toCalendarUtc(end)}`;
+      document.getElementById('cal-google-link').href =
+        `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${title}&dates=${dates}&details=${details}`;
+
+      document.getElementById('calendar-modal').classList.add('open');
+    }
+
+    function closeCalendarModal() {
+      document.getElementById('calendar-modal').classList.remove('open');
+    }
+
+    function downloadClassIcs() {
+      const c = currentCalendarClass;
+      if (!c) return;
+      const start = new Date(c.starts_at);
+      const end = new Date(start.getTime() + (c.duration_minutes || 60) * 60000);
+      const ics = [
+        'BEGIN:VCALENDAR',
+        'VERSION:2.0',
+        'PRODID:-//SHAKE YOGA//Booking//ZH',
+        'BEGIN:VEVENT',
+        `UID:${c.id}@shakeyoga`,
+        `DTSTAMP:${toCalendarUtc(new Date())}`,
+        `DTSTART:${toCalendarUtc(start)}`,
+        `DTEND:${toCalendarUtc(end)}`,
+        `SUMMARY:SHAKE YOGA｜${c.title}`,
+        `DESCRIPTION:授課老師：${c.instructor_name}（開課前 3 小時內取消不退點）`,
+        'BEGIN:VALARM',
+        'TRIGGER:-PT3H',
+        'ACTION:DISPLAY',
+        'DESCRIPTION:SHAKE YOGA 課程將於 3 小時後開始',
+        'END:VALARM',
+        'END:VEVENT',
+        'END:VCALENDAR'
+      ].join('\r\n');
+
+      const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `SHAKE-YOGA-${c.title}.ics`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      closeCalendarModal();
+      showToast('已下載行事曆檔案 (.ics)', 'success');
     }
 
     window.addEventListener('DOMContentLoaded', initApp);
