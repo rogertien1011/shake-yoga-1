@@ -317,7 +317,7 @@
         </div>
         <div class="header-actions">
           <button id="role-switch-btn" class="btn btn-light btn-sm hidden" onclick="toggleAdminView()">切換教練管理端</button>
-          <button class="btn btn-light btn-sm" onclick="openStudentGuideModal(true)">📖 使用說明</button>
+          <button class="btn btn-light btn-sm" onclick="openGuideModal(true)">📖 使用說明</button>
           <button class="btn btn-light btn-sm" onclick="openScannerModal('student')">📷 掃碼報到</button>
           <button class="btn btn-light btn-sm" onclick="openChangePasswordModal()">🔑 更改密碼</button>
           <button class="btn btn-light btn-sm" onclick="handleLogout()">登出</button>
@@ -574,12 +574,31 @@
     </div>
   </div>
 
+  <!-- 教練端操作說明 Modal -->
+  <div id="admin-guide-modal" class="modal-backdrop">
+    <div class="modal" style="max-width:480px;">
+      <h3 style="color:var(--primary);margin-bottom:8px;">📖 SHAKE YOGA 教練端操作指南</h3>
+      <p class="muted" style="margin-top:0;">Vincent 老師您好！以下為教練管理端快速上手說明：</p>
+      <div class="list-item" style="font-size:0.9rem;line-height:1.65;">
+        <p style="margin:0 0 8px;"><strong>1. 匯款對帳與點數管理</strong><br/>至「<strong>💰 匯款對帳與點數管理</strong>」核對學員帳號末五碼，點選「確認收款並核發 +8 點」即會自動入點並起算 3 個月效期；也可針對特定學員手動加減點數。</p>
+        <p style="margin:0 0 8px;"><strong>2. 開課與課表預覽編輯</strong><br/>在「<strong>➕ 開設新課程與類型</strong>」新增課程（上限 18 人）或管理課程類型；在「<strong>📅 課表預覽與編輯</strong>」可用學員視角檢視課表，並直接「✏️ 修改內容」或「🗑️ 刪除課程」（刪課會自動退還正取學員 1 點）。</p>
+        <p style="margin:0 0 8px;"><strong>3. 課堂點名與雙向 QR Code 報到</strong><br/>至「<strong>📋 今日點名與 QR 報到</strong>」選好課程後，可：<br/>• 點「<strong>📱 顯示課程報到 QR Code</strong>」讓學員自行掃描報到。<br/>• 點「<strong>📷 掃描學員 QR Code</strong>」掃描學員手機上的個人報到碼。<br/>• 或直接點擊學員右側「完成報到」與代為加退名單。</p>
+        <p style="margin:0;"><strong>4. 候補與退點規則提醒</strong><br/>學員於開課前 3 小時內取消<strong>不退點</strong>；候補學員不先扣點，<strong>完成報到時系統才會自動扣 1 點並轉為正取</strong>，未報到不扣點。</p>
+      </div>
+      <label style="display:flex;align-items:center;gap:8px;margin:12px 0;font-size:0.9rem;cursor:pointer;">
+        <input id="admin-guide-dont-show-again" type="checkbox" style="width:auto;" />
+        <span>之後登入不再自動顯示（日後仍可點右上角「📖 使用說明」查看）</span>
+      </label>
+      <button class="btn btn-primary" style="width:100%;" onclick="closeAdminGuideModal()">我知道了，開始管理</button>
+    </div>
+  </div>
+
   <div class="toast-container" id="toast-container"></div>
 
   <script>
     // 請將以下兩行替換為你的 Supabase Project URL 與 anon public 金鑰
-    const DEFAULT_SUPABASE_URL = "https://sdgfbslgutxfwktihkhp.supabase.co";
-    const DEFAULT_SUPABASE_ANON_KEY = "sb_publishable_6J6jc_GLp0l1iCLu3ViVig_WHo31zXe";
+    const DEFAULT_SUPABASE_URL = "https://你的專案ID.supabase.co";
+    const DEFAULT_SUPABASE_ANON_KEY = "你的_ANON_PUBLIC_KEY";
 
     let supabaseClient = null;
     let currentUser = null;
@@ -740,11 +759,19 @@
 
       await refreshAllData();
 
-      if (!guideShownThisSession && currentProfile && currentProfile.role !== 'admin') {
-        const hideGuide = localStorage.getItem('shake_yoga_hide_guide_' + user.id) === '1';
-        if (!hideGuide) {
-          guideShownThisSession = true;
-          openStudentGuideModal(false);
+      if (!guideShownThisSession && currentProfile) {
+        if (currentProfile.role === 'admin') {
+          const hideAdminGuide = localStorage.getItem('shake_yoga_hide_admin_guide_' + user.id) === '1';
+          if (!hideAdminGuide) {
+            guideShownThisSession = true;
+            openAdminGuideModal(false);
+          }
+        } else {
+          const hideGuide = localStorage.getItem('shake_yoga_hide_guide_' + user.id) === '1';
+          if (!hideGuide) {
+            guideShownThisSession = true;
+            openStudentGuideModal(false);
+          }
         }
       }
     }
@@ -1504,6 +1531,37 @@
       if (error) return showToast('更改密碼失敗：' + error.message, 'error');
       closeChangePasswordModal();
       showToast('密碼已成功更新！下次登入請使用新密碼', 'success');
+    }
+
+    function openGuideModal(manual = false) {
+      if (currentProfile?.role === 'admin' && isAdminView) {
+        openAdminGuideModal(manual);
+      } else if (currentProfile?.role === 'admin' && !isAdminView) {
+        openAdminGuideModal(manual);
+      } else {
+        openStudentGuideModal(manual);
+      }
+    }
+
+    function openAdminGuideModal(manual = false) {
+      if (currentUser) {
+        const hiddenPref = localStorage.getItem('shake_yoga_hide_admin_guide_' + currentUser.id) === '1';
+        document.getElementById('admin-guide-dont-show-again').checked = manual ? hiddenPref : false;
+      }
+      document.getElementById('admin-guide-modal').classList.add('open');
+    }
+
+    function closeAdminGuideModal() {
+      if (currentUser) {
+        const dontShow = document.getElementById('admin-guide-dont-show-again').checked;
+        const key = 'shake_yoga_hide_admin_guide_' + currentUser.id;
+        if (dontShow) {
+          localStorage.setItem(key, '1');
+        } else {
+          localStorage.removeItem(key);
+        }
+      }
+      document.getElementById('admin-guide-modal').classList.remove('open');
     }
 
     function openStudentGuideModal(manual = false) {
