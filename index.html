@@ -4,6 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>SHAKE YOGA｜選課與報到管理系統</title>
+  <meta name="description" content="SHAKE YOGA 線上選課、點數儲值與 QR Code 報到系統" />
+  <meta property="og:title" content="SHAKE YOGA｜選課與報到管理系統" />
+  <meta property="og:description" content="SHAKE YOGA 線上選課、點數儲值與 QR Code 報到系統" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
@@ -360,7 +363,7 @@
             <div id="line-notify-box" class="banner-info hidden" style="margin-top:14px;margin-bottom:0;">
               <div style="margin-bottom:8px;"><strong>✅ 已送出申請！</strong>可點下方按鈕一鍵傳 LINE 通知 Vincent 老師對帳：</div>
               <div class="row">
-                <a id="line-notify-link" href="#" target="_blank" rel="noopener" class="btn btn-primary btn-sm">💬 一鍵傳 LINE 通知教練</a>
+                <a id="line-notify-link" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">💬 一鍵傳 LINE 通知教練</a>
                 <button type="button" class="btn btn-outline btn-sm" onclick="copyLineNotifyText()">📋 複製通知文字</button>
               </div>
             </div>
@@ -624,8 +627,8 @@
 
   <script>
     // 請將以下兩行替換為你的 Supabase Project URL 與 anon public 金鑰
-    const DEFAULT_SUPABASE_URL = "https://sdgfbslgutxfwktihkhp.supabase.co";
-    const DEFAULT_SUPABASE_ANON_KEY = "sb_publishable_6J6jc_GLp0l1iCLu3ViVig_WHo31zXe";
+    const DEFAULT_SUPABASE_URL = "https://你的專案ID.supabase.co";
+    const DEFAULT_SUPABASE_ANON_KEY = "你的_ANON_PUBLIC_KEY";
     // 選填：若要一鍵直接開啟特定 LINE 官方帳號對話，請填入 @ 開頭的官方帳號 ID（留空則由 LINE 選擇傳送對象）
     const LINE_OA_ID = "";
 
