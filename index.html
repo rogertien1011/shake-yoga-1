@@ -563,8 +563,8 @@
       <div class="list-item" style="font-size:0.9rem;line-height:1.65;">
         <p style="margin:0 0 8px;"><strong>1. 購買點數（8 堂套票）</strong><br/>每套 8 點 NT$ 2,000（效期 3 個月）。匯款後至「<strong>💳 匯款購課與明細</strong>」輸入帳號末五碼送出，待 Vincent 老師對帳完成即會入點。</p>
         <p style="margin:0 0 8px;"><strong>2. 選課預約與候補</strong><br/>在「<strong>📅 近期課表</strong>」點選「立即預約」會扣除 1 點（每堂上限 18 人）；若已額滿可「加入候補」，<strong>候補時不先扣點</strong>。</p>
-        <p style="margin:0 0 8px;"><strong>3. 到教室報到（兩種 QR Code 任選）</strong><br/>• <strong>自己掃教室碼</strong>：點右上角「<strong>📷 掃碼報到</strong>」（或用手機相機／LINE）掃描教室現場顯示的課程 QR Code。<br/>• <strong>給老師掃個人碼</strong>：至「<strong>🎫 我的預約 / 報到碼</strong>」點「出示報到 QR Code」讓老師掃描。<br/><span class="muted">（開課 3 小時前遞補成功會直接轉為正取並扣 1 點；開課 3 小時內釋出名額則先不扣點，實際報到完成才扣 1 點。）</span></p>
-        <p style="margin:0;"><strong>4. 取消課程規則</strong><br/>開課前 <strong>3 小時以上</strong>取消會退還 1 點；<strong>3 小時內</strong>取消可讓出名額給候補，但<strong>依規定不退點</strong>。</p>
+        <p style="margin:0 0 8px;"><strong>3. 到教室報到（兩種 QR Code 任選）</strong><br/>• <strong>自己掃教室碼</strong>：點右上角「<strong>📷 掃碼報到</strong>」（或用手機相機／LINE）掃描教室現場顯示的課程 QR Code。<br/>• <strong>給老師掃個人碼</strong>：至「<strong>🎫 我的預約 / 報到碼</strong>」點「出示報到 QR Code」讓老師掃描。<br/><span class="muted">（候補扣點方式請見下方第 4 點說明。）</span></p>
+        <p style="margin:0;"><strong>4. 取消課程與候補扣點規則</strong><br/>• <strong>開課 3 小時以前取消</strong>：取消者<strong>不扣點</strong>（退還 1 點）；遞補上的候補學員<strong>視同正式學員，會馬上扣 1 點</strong>。<br/>• <strong>開課前 3 小時內取消</strong>：取消者<strong>不退點</strong>（依然扣點）；候補學員<strong>先不扣點</strong>，直到<strong>現場報到完成才扣 1 點</strong>（未報到不扣點）。</p>
       </div>
       <label style="display:flex;align-items:center;gap:8px;margin:12px 0;font-size:0.9rem;cursor:pointer;">
         <input id="guide-dont-show-again" type="checkbox" style="width:auto;" />
@@ -597,8 +597,8 @@
 
   <script>
     // 請將以下兩行替換為你的 Supabase Project URL 與 anon public 金鑰
-    const DEFAULT_SUPABASE_URL = "https://sdgfbslgutxfwktihkhp.supabase.co";
-    const DEFAULT_SUPABASE_ANON_KEY = "sb_publishable_6J6jc_GLp0l1iCLu3ViVig_WHo31zXe";
+    const DEFAULT_SUPABASE_URL = "https://你的專案ID.supabase.co";
+    const DEFAULT_SUPABASE_ANON_KEY = "你的_ANON_PUBLIC_KEY";
 
     let supabaseClient = null;
     let currentUser = null;
