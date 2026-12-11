@@ -395,31 +395,38 @@
           </div>
         </div>
 
-        <div id="admin-tab-create-class" class="card hidden">
-          <h3>開設新課程（單堂上限 18 人）</h3>
-          <div class="grid">
-            <div class="form-group">
-              <label>課程名稱</label>
-              <input id="new-class-title" type="text" placeholder="例如：週二晚間基礎哈達" />
+        <div id="admin-tab-create-class" class="hidden">
+          <div class="card">
+            <h3>開設新課程（單堂上限 18 人）</h3>
+            <div class="grid">
+              <div class="form-group">
+                <label>課程名稱</label>
+                <input id="new-class-title" type="text" placeholder="例如：週二晚間基礎哈達" />
+              </div>
+              <div class="form-group">
+                <label>課程類型</label>
+                <select id="new-class-category"></select>
+              </div>
+              <div class="form-group">
+                <label>開課時間</label>
+                <input id="new-class-start" type="datetime-local" />
+              </div>
+              <div class="form-group">
+                <label>名額上限（1–18 人）</label>
+                <input id="new-class-capacity" type="number" min="1" max="18" value="18" />
+              </div>
             </div>
-            <div class="form-group">
-              <label>課程類型</label>
-              <select id="new-class-category">
-                <option value="hatha">哈達瑜伽 (Hatha)</option>
-                <option value="vinyasa">流動瑜伽 (Vinyasa)</option>
-                <option value="yin">陰瑜伽 (Yin)</option>
-              </select>
-            </div>
-            <div class="form-group">
-              <label>開課時間</label>
-              <input id="new-class-start" type="datetime-local" />
-            </div>
-            <div class="form-group">
-              <label>名額上限（1–18 人）</label>
-              <input id="new-class-capacity" type="number" min="1" max="18" value="18" />
-            </div>
+            <button class="btn btn-primary" onclick="adminCreateClass()">建立課程</button>
           </div>
-          <button class="btn btn-primary" onclick="adminCreateClass()">建立課程</button>
+
+          <div class="card">
+            <h3>課程類型管理（新增 / 刪除）</h3>
+            <div class="row" style="margin-bottom:12px;">
+              <input id="new-category-name" type="text" placeholder="輸入新課程類型（例如：空中瑜伽）" style="flex:1;min-width:200px;" />
+              <button class="btn btn-outline btn-sm" onclick="adminAddCategory()">➕ 新增類型</button>
+            </div>
+            <div id="admin-categories-list"></div>
+          </div>
         </div>
 
         <div id="admin-tab-transfers" class="hidden">
@@ -503,8 +510,8 @@
 
   <script>
     // 請將以下兩行替換為你的 Supabase Project URL 與 anon public 金鑰
-    const DEFAULT_SUPABASE_URL = "https://sdgfbslgutxfwktihkhp.supabase.co";
-    const DEFAULT_SUPABASE_ANON_KEY = "sb_publishable_6J6jc_GLp0l1iCLu3ViVig_WHo31zXe";
+    const DEFAULT_SUPABASE_URL = "https://你的專案ID.supabase.co";
+    const DEFAULT_SUPABASE_ANON_KEY = "你的_ANON_PUBLIC_KEY";
 
     let supabaseClient = null;
     let currentUser = null;
@@ -512,6 +519,7 @@
     let authMode = 'login';
     let isAdminView = false;
     let allClasses = [];
+    let allCategories = [];
     let myBookings = [];
     let allProfiles = [];
     let html5QrScanner = null;
@@ -720,6 +728,19 @@
         ? `效期至：${new Date(currentProfile.credits_expires_at).toLocaleDateString('zh-TW')}`
         : '效期：尚未購課';
 
+      const { data: cats } = await supabaseClient
+        .from('class_categories')
+        .select('*')
+        .order('created_at', { ascending: true });
+      allCategories = (cats && cats.length)
+        ? cats
+        : [
+            { id: null, name: '哈達瑜伽 (Hatha)' },
+            { id: null, name: '流動瑜伽 (Vinyasa)' },
+            { id: null, name: '陰瑜伽 (Yin)' }
+          ];
+      renderCategoryControls();
+
       const { data: classes } = await supabaseClient
         .from('classes')
         .select('*')
@@ -771,7 +792,7 @@
         return `
           <div class="card" style="margin-bottom:0;">
             <div class="row" style="margin-bottom:8px;">
-              <span class="badge badge-green">${c.category.toUpperCase()}</span>
+              <span class="badge badge-green">${c.category}</span>
               <span class="muted">${c.booked_count} / ${c.capacity} 人</span>
             </div>
             <h3 style="margin-bottom:4px;">${c.title}</h3>
@@ -1031,6 +1052,42 @@
       const { error } = await supabaseClient.rpc('admin_delete_class', { p_class_id: classId });
       if (error) return showToast(error.message, 'error');
       showToast('課程已刪除並完成退點', 'success');
+      await refreshAllData();
+    }
+
+    function renderCategoryControls() {
+      const sel = document.getElementById('new-class-category');
+      if (sel) {
+        const prev = sel.value;
+        sel.innerHTML = allCategories.map(cat => `<option value="${cat.name}">${cat.name}</option>`).join('');
+        if (prev && allCategories.some(cat => cat.name === prev)) sel.value = prev;
+      }
+      const list = document.getElementById('admin-categories-list');
+      if (list) {
+        list.innerHTML = allCategories.map(cat => `
+          <div class="list-item row" style="padding:8px 12px;">
+            <span>${cat.name}</span>
+            ${cat.id ? `<button class="btn btn-danger-outline btn-sm" onclick="adminDeleteCategory('${cat.id}', '${cat.name.replace(/'/g, "\'")}')">刪除</button>` : '<span class="muted">預設</span>'}
+          </div>
+        `).join('');
+      }
+    }
+
+    async function adminAddCategory() {
+      const name = document.getElementById('new-category-name').value.trim();
+      if (!name) return showToast('請輸入課程類型名稱', 'error');
+      const { error } = await supabaseClient.from('class_categories').insert({ name });
+      if (error) return showToast('新增失敗：' + error.message, 'error');
+      document.getElementById('new-category-name').value = '';
+      showToast(`已新增課程類型「${name}」`, 'success');
+      await refreshAllData();
+    }
+
+    async function adminDeleteCategory(catId, catName) {
+      if (!confirm(`確定要刪除課程類型「${catName}」嗎？（已建立的舊課程不會受到影響）`)) return;
+      const { error } = await supabaseClient.from('class_categories').delete().eq('id', catId);
+      if (error) return showToast('刪除失敗：' + error.message, 'error');
+      showToast(`已刪除課程類型「${catName}」`, 'success');
       await refreshAllData();
     }
 
