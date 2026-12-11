@@ -676,8 +676,8 @@
 
   <script>
     // 請將以下兩行替換為你的 Supabase Project URL 與 anon public 金鑰
-    const DEFAULT_SUPABASE_URL = "https://sdgfbslgutxfwktihkhp.supabase.co";
-    const DEFAULT_SUPABASE_ANON_KEY = "sb_publishable_6J6jc_GLp0l1iCLu3ViVig_WHo31zXe";
+    const DEFAULT_SUPABASE_URL = "https://你的專案ID.supabase.co";
+    const DEFAULT_SUPABASE_ANON_KEY = "你的_ANON_PUBLIC_KEY";
     // 選填：若要一鍵直接開啟特定 LINE 官方帳號對話，請填入 @ 開頭的官方帳號 ID（留空則由 LINE 選擇傳送對象）
     const LINE_OA_ID = "";
 
@@ -889,6 +889,16 @@
       currentProfile = null;
       isAdminView = false;
       guideShownThisSession = false;
+      allProfiles = [];
+      myBookings = [];
+      document.getElementById('member-section').classList.remove('hidden');
+      document.getElementById('admin-section').classList.add('hidden');
+      document.getElementById('role-switch-btn').classList.add('hidden');
+      document.getElementById('role-switch-btn').textContent = '切換教練管理端';
+      ['admin-roster-list', 'admin-preview-grid', 'admin-transfers-list', 'admin-members-credits-list'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.innerHTML = '';
+      });
       showAuthView();
       showToast('已登出系統');
     }
@@ -906,8 +916,13 @@
       const { data: prof } = await supabaseClient.from('profiles').select('*').eq('id', currentUser.id).single();
       if (prof) currentProfile = prof;
 
-      document.getElementById('user-greeting').textContent = `${currentProfile.full_name}（${currentProfile.role === 'admin' ? 'Vincent 老師管理端' : '學員'}）`;
-      document.getElementById('role-switch-btn').classList.toggle('hidden', currentProfile.role !== 'admin');
+      const isAdmin = currentProfile.role === 'admin';
+      if (!isAdmin) isAdminView = false;
+      document.getElementById('user-greeting').textContent = `${currentProfile.full_name}（${isAdmin ? 'Vincent 老師管理端' : '學員'}）`;
+      document.getElementById('role-switch-btn').classList.toggle('hidden', !isAdmin);
+      document.getElementById('role-switch-btn').textContent = isAdminView ? '切換學員端' : '切換教練管理端';
+      document.getElementById('member-section').classList.toggle('hidden', isAdminView);
+      document.getElementById('admin-section').classList.toggle('hidden', !isAdminView);
 
       document.getElementById('member-credits').textContent = `${currentProfile.credits} 點`;
       document.getElementById('member-expiry').textContent = currentProfile.credits_expires_at
