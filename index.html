@@ -293,7 +293,7 @@
           <label>Email</label>
           <input id="auth-email" type="email" required placeholder="name@example.com" />
         </div>
-        <div class="form-group">
+        <div id="auth-password-group" class="form-group">
           <label>密碼（至少 6 碼）</label>
           <div class="password-wrap">
             <input id="auth-password" type="password" required minlength="6" placeholder="••••••" />
@@ -302,6 +302,10 @@
         </div>
         <button id="auth-submit-btn" type="submit" class="btn btn-primary" style="width:100%;">登入系統</button>
       </form>
+      <div style="text-align:center;margin-top:12px;">
+        <button id="forgot-pwd-link" type="button" class="btn btn-sm" style="background:none;color:var(--primary);text-decoration:underline;" onclick="switchAuthMode('forgot')">忘記密碼？寄送重設密碼信</button>
+        <button id="back-login-link" type="button" class="btn btn-sm hidden" style="background:none;color:var(--muted);text-decoration:underline;" onclick="switchAuthMode('login')">返回登入畫面</button>
+      </div>
     </div>
 
     <!-- 主系統畫面 -->
@@ -499,8 +503,8 @@
 
   <script>
     // 請將以下兩行替換為你的 Supabase Project URL 與 anon public 金鑰
-    const DEFAULT_SUPABASE_URL = "https://sdgfbslgutxfwktihkhp.supabase.co";
-    const DEFAULT_SUPABASE_ANON_KEY = "sb_publishable_6J6jc_GLp0l1iCLu3ViVig_WHo31zXe";
+    const DEFAULT_SUPABASE_URL = "https://你的專案ID.supabase.co";
+    const DEFAULT_SUPABASE_ANON_KEY = "你的_ANON_PUBLIC_KEY";
 
     let supabaseClient = null;
     let currentUser = null;
@@ -565,9 +569,19 @@
       document.getElementById('config-view').classList.add('hidden');
       supabaseClient = window.supabase.createClient(creds.url, creds.key);
 
+      const isRecoveryHash = window.location.hash.includes('type=recovery');
+      supabaseClient.auth.onAuthStateChange((event) => {
+        if (event === 'PASSWORD_RECOVERY') {
+          setTimeout(() => openChangePasswordModal(true), 300);
+        }
+      });
+
       const { data: { session } } = await supabaseClient.auth.getSession();
       if (session?.user) {
         await onLoggedIn(session.user);
+        if (isRecoveryHash) {
+          openChangePasswordModal(true);
+        }
       } else {
         showAuthView();
       }
@@ -582,10 +596,16 @@
 
     function switchAuthMode(mode) {
       authMode = mode;
+      const isForgot = mode === 'forgot';
       document.getElementById('auth-tab-login').classList.toggle('active', mode === 'login');
       document.getElementById('auth-tab-signup').classList.toggle('active', mode === 'signup');
-      document.getElementById('signup-name-group').classList.toggle('hidden', mode === 'login');
-      document.getElementById('auth-submit-btn').textContent = mode === 'login' ? '登入系統' : '註冊並進入';
+      document.getElementById('signup-name-group').classList.toggle('hidden', mode !== 'signup');
+      document.getElementById('auth-password-group').classList.toggle('hidden', isForgot);
+      document.getElementById('auth-password').required = !isForgot;
+      document.getElementById('forgot-pwd-link').classList.toggle('hidden', isForgot);
+      document.getElementById('back-login-link').classList.toggle('hidden', !isForgot);
+      document.getElementById('auth-submit-btn').textContent =
+        isForgot ? '寄送重設密碼信' : (mode === 'login' ? '登入系統' : '註冊並進入');
     }
 
     function togglePasswordVisibility() {
@@ -599,6 +619,15 @@
       const password = document.getElementById('auth-password').value;
       const fullName = document.getElementById('auth-name').value.trim() || email.split('@')[0];
 
+      if (authMode === 'forgot') {
+        const { error } = await supabaseClient.auth.resetPasswordForEmail(email, {
+          redirectTo: window.location.origin
+        });
+        if (error) return showToast('寄送失敗：' + error.message, 'error');
+        showToast('已寄出重設密碼信，請至信箱點擊連結設定新密碼！', 'success');
+        switchAuthMode('login');
+        return;
+      }
       if (authMode === 'login') {
         const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
         if (error) return showToast(error.message, 'error');
@@ -1202,10 +1231,12 @@
       inp.type = inp.type === 'password' ? 'text' : 'password';
     }
 
-    function openChangePasswordModal() {
+    function openChangePasswordModal(isRecovery = false) {
       document.getElementById('new-pwd-1').value = '';
       document.getElementById('new-pwd-2').value = '';
-      document.getElementById('change-password-modal').classList.add('open');
+      const modal = document.getElementById('change-password-modal');
+      modal.querySelector('h3').textContent = isRecovery ? '重設您的登入密碼' : '更改登入密碼';
+      modal.classList.add('open');
     }
 
     function closeChangePasswordModal() {
