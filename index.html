@@ -314,6 +314,7 @@
         <div class="header-actions">
           <button id="role-switch-btn" class="btn btn-light btn-sm hidden" onclick="toggleAdminView()">切換教練管理端</button>
           <button class="btn btn-light btn-sm" onclick="openScannerModal('student')">📷 掃碼報到</button>
+          <button class="btn btn-light btn-sm" onclick="openChangePasswordModal()">🔑 更改密碼</button>
           <button class="btn btn-light btn-sm" onclick="handleLogout()">登出</button>
         </div>
       </header>
@@ -466,12 +467,40 @@
     </div>
   </div>
 
+  <!-- 更改密碼 Modal -->
+  <div id="change-password-modal" class="modal-backdrop">
+    <div class="modal">
+      <h3>更改登入密碼</h3>
+      <p class="muted">學員與教練皆可在此直接更新登入密碼（至少 6 碼）。</p>
+      <form onsubmit="handleChangePassword(event)" autocomplete="off">
+        <div class="form-group">
+          <label>新密碼（至少 6 碼）</label>
+          <div class="password-wrap">
+            <input id="new-pwd-1" type="password" required minlength="6" placeholder="請輸入新密碼" />
+            <button type="button" class="password-toggle" onclick="toggleInputVisibility('new-pwd-1')" title="顯示/隱藏密碼">👁️</button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>確認新密碼</label>
+          <div class="password-wrap">
+            <input id="new-pwd-2" type="password" required minlength="6" placeholder="請再次輸入新密碼" />
+            <button type="button" class="password-toggle" onclick="toggleInputVisibility('new-pwd-2')" title="顯示/隱藏密碼">👁️</button>
+          </div>
+        </div>
+        <div class="row" style="margin-top:16px;">
+          <button type="button" class="btn btn-outline" style="flex:1;" onclick="closeChangePasswordModal()">取消</button>
+          <button type="submit" id="save-pwd-btn" class="btn btn-primary" style="flex:1;">確認更改</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <div class="toast-container" id="toast-container"></div>
 
   <script>
     // 請將以下兩行替換為你的 Supabase Project URL 與 anon public 金鑰
-    const DEFAULT_SUPABASE_URL = "https://sdgfbslgutxfwktihkhp.supabase.co";
-    const DEFAULT_SUPABASE_ANON_KEY = "sb_publishable_6J6jc_GLp0l1iCLu3ViVig_WHo31zXe";
+    const DEFAULT_SUPABASE_URL = "https://你的專案ID.supabase.co";
+    const DEFAULT_SUPABASE_ANON_KEY = "你的_ANON_PUBLIC_KEY";
 
     let supabaseClient = null;
     let currentUser = null;
@@ -1166,6 +1195,40 @@
           showToast('無效的課程報到 QR Code', 'error');
         }
       }
+    }
+
+    function toggleInputVisibility(id) {
+      const inp = document.getElementById(id);
+      inp.type = inp.type === 'password' ? 'text' : 'password';
+    }
+
+    function openChangePasswordModal() {
+      document.getElementById('new-pwd-1').value = '';
+      document.getElementById('new-pwd-2').value = '';
+      document.getElementById('change-password-modal').classList.add('open');
+    }
+
+    function closeChangePasswordModal() {
+      document.getElementById('change-password-modal').classList.remove('open');
+    }
+
+    async function handleChangePassword(e) {
+      e.preventDefault();
+      const p1 = document.getElementById('new-pwd-1').value;
+      const p2 = document.getElementById('new-pwd-2').value;
+      if (p1.length < 6) return showToast('密碼長度至少需 6 碼', 'error');
+      if (p1 !== p2) return showToast('兩次輸入的新密碼不一致', 'error');
+
+      const btn = document.getElementById('save-pwd-btn');
+      btn.disabled = true;
+      btn.textContent = '更新中...';
+      const { error } = await supabaseClient.auth.updateUser({ password: p1 });
+      btn.disabled = false;
+      btn.textContent = '確認更改';
+
+      if (error) return showToast('更改密碼失敗：' + error.message, 'error');
+      closeChangePasswordModal();
+      showToast('密碼已成功更新！下次登入請使用新密碼', 'success');
     }
 
     window.addEventListener('DOMContentLoaded', initApp);
