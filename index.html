@@ -357,6 +357,13 @@
               <input id="transfer-last5" type="text" maxlength="5" placeholder="請輸入匯款帳號後五碼" style="max-width:240px;" />
               <button class="btn btn-primary" onclick="submitTransferRequest()">送出對帳申請</button>
             </div>
+            <div id="line-notify-box" class="banner-info hidden" style="margin-top:14px;margin-bottom:0;">
+              <div style="margin-bottom:8px;"><strong>✅ 已送出申請！</strong>可點下方按鈕一鍵傳 LINE 通知 Vincent 老師對帳：</div>
+              <div class="row">
+                <a id="line-notify-link" href="#" target="_blank" rel="noopener" class="btn btn-primary btn-sm">💬 一鍵傳 LINE 通知教練</a>
+                <button type="button" class="btn btn-outline btn-sm" onclick="copyLineNotifyText()">📋 複製通知文字</button>
+              </div>
+            </div>
           </div>
           <div class="card">
             <h3>點數異動明細</h3>
@@ -617,8 +624,10 @@
 
   <script>
     // 請將以下兩行替換為你的 Supabase Project URL 與 anon public 金鑰
-    const DEFAULT_SUPABASE_URL = "https://sdgfbslgutxfwktihkhp.supabase.co";
-    const DEFAULT_SUPABASE_ANON_KEY = "sb_publishable_6J6jc_GLp0l1iCLu3ViVig_WHo31zXe";
+    const DEFAULT_SUPABASE_URL = "https://你的專案ID.supabase.co";
+    const DEFAULT_SUPABASE_ANON_KEY = "你的_ANON_PUBLIC_KEY";
+    // 選填：若要一鍵直接開啟特定 LINE 官方帳號對話，請填入 @ 開頭的官方帳號 ID（留空則由 LINE 選擇傳送對象）
+    const LINE_OA_ID = "";
 
     let supabaseClient = null;
     let currentUser = null;
@@ -1007,6 +1016,13 @@
       await refreshAllData();
     }
 
+    function copyLineNotifyText() {
+      if (!window._lastLineNotifyMsg) return;
+      navigator.clipboard.writeText(window._lastLineNotifyMsg)
+        .then(() => showToast('已複製通知文字，可直接貼到 LINE 傳送！', 'success'))
+        .catch(() => showToast('複製失敗，請長按文字手動複製', 'error'));
+    }
+
     async function submitTransferRequest() {
       const last5 = document.getElementById('transfer-last5').value.trim();
       if (!/^\d{5}$/.test(last5)) return showToast('請輸入正確的 5 位數字帳號末五碼', 'error');
@@ -1017,8 +1033,19 @@
         last5_digits: last5
       });
       if (error) return showToast(error.message, 'error');
+      const studentName = currentProfile?.full_name || currentUser.email || '學員';
+      const lineMsg = `您好 Vincent 老師，我已完成 SHAKE YOGA 匯款（NT$ 2,000 / 20 點），學員：${studentName}，匯款帳號末五碼：${last5}，請協助對帳核發點數，謝謝！`;
+      window._lastLineNotifyMsg = lineMsg;
+      const encoded = encodeURIComponent(lineMsg);
+      const oaId = (typeof LINE_OA_ID === 'string' && LINE_OA_ID.trim()) ? LINE_OA_ID.trim() : '';
+      const lineUrl = oaId
+        ? `https://line.me/R/oaMessage/${encodeURIComponent(oaId)}/?${encoded}`
+        : `https://line.me/R/msg/text/?${encoded}`;
+      document.getElementById('line-notify-link').href = lineUrl;
+      document.getElementById('line-notify-box').classList.remove('hidden');
+
       document.getElementById('transfer-last5').value = '';
-      showToast('已送出對帳申請，請靜候 Vincent 老師審核入點', 'success');
+      showToast('已送出對帳申請！可點擊下方「一鍵傳 LINE 通知教練」', 'success');
     }
 
     async function loadCreditLogs() {
