@@ -518,10 +518,6 @@
           <label>授課老師</label>
           <input id="edit-class-instructor" type="text" required />
         </div>
-        <div class="form-group">
-          <label>上課教室</label>
-          <input id="edit-class-room" type="text" required />
-        </div>
         <div class="row" style="margin-top:14px;">
           <button type="button" class="btn btn-outline" style="flex:1;" onclick="closeEditClassModal()">取消</button>
           <button type="submit" id="save-edit-class-btn" class="btn btn-primary" style="flex:1;">儲存修改</button>
@@ -562,8 +558,8 @@
 
   <script>
     // 請將以下兩行替換為你的 Supabase Project URL 與 anon public 金鑰
-    const DEFAULT_SUPABASE_URL = "https://sdgfbslgutxfwktihkhp.supabase.co";
-    const DEFAULT_SUPABASE_ANON_KEY = "sb_publishable_6J6jc_GLp0l1iCLu3ViVig_WHo31zXe";
+    const DEFAULT_SUPABASE_URL = "https://你的專案ID.supabase.co";
+    const DEFAULT_SUPABASE_ANON_KEY = "你的_ANON_PUBLIC_KEY";
 
     let supabaseClient = null;
     let currentUser = null;
@@ -850,7 +846,7 @@
             <h3 style="margin-bottom:4px;">${c.title}</h3>
             <div class="muted" style="margin-bottom:12px;">
               🕒 ${formatDateTime(c.starts_at)}（${c.duration_minutes} 分鐘）<br/>
-              🧘 ${c.instructor_name} ・ ${c.room}
+              🧘 ${c.instructor_name}
             </div>
             ${actionHtml}
           </div>
@@ -1132,7 +1128,7 @@
               <h3 style="margin-bottom:4px;">${c.title}</h3>
               <div class="muted" style="margin-bottom:12px;">
                 🕒 ${formatDateTime(c.starts_at)}（${c.duration_minutes} 分鐘）<br/>
-                🧘 ${c.instructor_name} ・ ${c.room}
+                🧘 ${c.instructor_name}
               </div>
               <div style="margin-bottom:12px;">${studentPreviewBtn}</div>
             </div>
@@ -1154,7 +1150,6 @@
       document.getElementById('edit-class-duration').value = c.duration_minutes;
       document.getElementById('edit-class-capacity').value = c.capacity;
       document.getElementById('edit-class-instructor').value = c.instructor_name;
-      document.getElementById('edit-class-room').value = c.room;
 
       const catSel = document.getElementById('edit-class-category');
       const cats = [...allCategories.map(x => x.name)];
@@ -1187,8 +1182,7 @@
         starts_at: new Date(document.getElementById('edit-class-start').value).toISOString(),
         duration_minutes: parseInt(document.getElementById('edit-class-duration').value, 10) || 60,
         capacity: Math.min(18, Math.max(1, capacity || 18)),
-        instructor_name: document.getElementById('edit-class-instructor').value.trim(),
-        room: document.getElementById('edit-class-room').value.trim()
+        instructor_name: document.getElementById('edit-class-instructor').value.trim()
       }).eq('id', classId);
 
       btn.disabled = false;
