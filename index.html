@@ -368,7 +368,8 @@
       <div id="admin-section" class="hidden">
         <div class="tabs">
           <button class="tab-btn active" onclick="switchAdminTab('roster', this)">📋 今日點名與 QR 報到</button>
-          <button class="tab-btn" onclick="switchAdminTab('create-class', this)">➕ 開設新課程</button>
+          <button class="tab-btn" onclick="switchAdminTab('preview', this)">📅 課表預覽與編輯</button>
+          <button class="tab-btn" onclick="switchAdminTab('create-class', this)">➕ 開設新課程與類型</button>
           <button class="tab-btn" onclick="switchAdminTab('transfers', this)">💰 匯款對帳與點數管理</button>
         </div>
 
@@ -393,6 +394,13 @@
 
             <div id="admin-roster-list"></div>
           </div>
+        </div>
+
+        <div id="admin-tab-preview" class="hidden">
+          <div class="banner-info">
+            以下為<strong>學員端看到的相同課表畫面</strong>，您可以直接在每堂課下方點選「修改內容」或「刪除課程」。
+          </div>
+          <div id="admin-preview-grid" class="grid"></div>
         </div>
 
         <div id="admin-tab-create-class" class="hidden">
@@ -478,6 +486,50 @@
     </div>
   </div>
 
+  <!-- 編輯課程 Modal -->
+  <div id="edit-class-modal" class="modal-backdrop">
+    <div class="modal">
+      <h3>修改課程內容</h3>
+      <form onsubmit="handleEditClassSubmit(event)">
+        <input id="edit-class-id" type="hidden" />
+        <div class="form-group">
+          <label>課程名稱</label>
+          <input id="edit-class-title" type="text" required />
+        </div>
+        <div class="form-group">
+          <label>課程類型</label>
+          <select id="edit-class-category" required></select>
+        </div>
+        <div class="form-group">
+          <label>開課時間</label>
+          <input id="edit-class-start" type="datetime-local" required />
+        </div>
+        <div class="grid" style="grid-template-columns:1fr 1fr;gap:10px;">
+          <div class="form-group">
+            <label>時長（分鐘）</label>
+            <input id="edit-class-duration" type="number" min="15" max="240" required />
+          </div>
+          <div class="form-group">
+            <label>人數上限（1–18）</label>
+            <input id="edit-class-capacity" type="number" min="1" max="18" required />
+          </div>
+        </div>
+        <div class="form-group">
+          <label>授課老師</label>
+          <input id="edit-class-instructor" type="text" required />
+        </div>
+        <div class="form-group">
+          <label>上課教室</label>
+          <input id="edit-class-room" type="text" required />
+        </div>
+        <div class="row" style="margin-top:14px;">
+          <button type="button" class="btn btn-outline" style="flex:1;" onclick="closeEditClassModal()">取消</button>
+          <button type="submit" id="save-edit-class-btn" class="btn btn-primary" style="flex:1;">儲存修改</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- 更改密碼 Modal -->
   <div id="change-password-modal" class="modal-backdrop">
     <div class="modal">
@@ -510,8 +562,8 @@
 
   <script>
     // 請將以下兩行替換為你的 Supabase Project URL 與 anon public 金鑰
-    const DEFAULT_SUPABASE_URL = "https://sdgfbslgutxfwktihkhp.supabase.co";
-    const DEFAULT_SUPABASE_ANON_KEY = "sb_publishable_6J6jc_GLp0l1iCLu3ViVig_WHo31zXe";
+    const DEFAULT_SUPABASE_URL = "https://你的專案ID.supabase.co";
+    const DEFAULT_SUPABASE_ANON_KEY = "你的_ANON_PUBLIC_KEY";
 
     let supabaseClient = null;
     let currentUser = null;
@@ -933,7 +985,7 @@
     }
 
     function switchAdminTab(tab, btn) {
-      ['roster', 'create-class', 'transfers'].forEach(t => {
+      ['roster', 'preview', 'create-class', 'transfers'].forEach(t => {
         document.getElementById(`admin-tab-${t}`).classList.toggle('hidden', t !== tab);
       });
       btn.parentElement.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
@@ -958,6 +1010,7 @@
       document.getElementById('admin-add-member-select').innerHTML = memberOpts;
       document.getElementById('adjust-user-select').innerHTML = memberOpts;
 
+      renderAdminPreview();
       await loadAdminRoster();
       await loadAdminTransfers();
     }
@@ -1042,6 +1095,116 @@
       });
       if (error) return showToast(error.message, 'error');
       showToast('已移除該學員', 'success');
+      await refreshAllData();
+    }
+
+    function toLocalDatetimeInput(iso) {
+      const d = new Date(iso);
+      const pad = n => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    function renderAdminPreview() {
+      const container = document.getElementById('admin-preview-grid');
+      if (!container) return;
+      if (!allClasses.length) {
+        container.innerHTML = '<div class="card muted">目前尚無近期課程，請先至「開設新課程與類型」建立課程。</div>';
+        return;
+      }
+      container.innerHTML = allClasses.map(c => {
+        const isFull = c.booked_count >= c.capacity;
+        const started = new Date(c.starts_at) <= new Date();
+        let studentPreviewBtn = '';
+        if (started) {
+          studentPreviewBtn = '<span class="badge badge-gray">課程已開始</span>';
+        } else if (isFull) {
+          studentPreviewBtn = '<button class="btn btn-warn-outline btn-sm" disabled>加入候補（報到才扣 1 點）</button>';
+        } else {
+          studentPreviewBtn = '<button class="btn btn-primary btn-sm" disabled>立即預約（扣 1 點）</button>';
+        }
+        return `
+          <div class="card" style="margin-bottom:0;display:flex;flex-direction:column;justify-content:space-between;">
+            <div>
+              <div class="row" style="margin-bottom:8px;">
+                <span class="badge badge-green">${c.category}</span>
+                <span class="muted">${c.booked_count} / ${c.capacity} 人</span>
+              </div>
+              <h3 style="margin-bottom:4px;">${c.title}</h3>
+              <div class="muted" style="margin-bottom:12px;">
+                🕒 ${formatDateTime(c.starts_at)}（${c.duration_minutes} 分鐘）<br/>
+                🧘 ${c.instructor_name} ・ ${c.room}
+              </div>
+              <div style="margin-bottom:12px;">${studentPreviewBtn}</div>
+            </div>
+            <div class="row" style="padding-top:10px;border-top:1px solid var(--border);">
+              <button class="btn btn-outline btn-sm" style="flex:1;" onclick="openEditClassModal('${c.id}')">✏️ 修改內容</button>
+              <button class="btn btn-danger-outline btn-sm" style="flex:1;" onclick="adminDeleteClassById('${c.id}')">🗑️ 刪除課程</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function openEditClassModal(classId) {
+      const c = allClasses.find(x => x.id === classId);
+      if (!c) return;
+      document.getElementById('edit-class-id').value = c.id;
+      document.getElementById('edit-class-title').value = c.title;
+      document.getElementById('edit-class-start').value = toLocalDatetimeInput(c.starts_at);
+      document.getElementById('edit-class-duration').value = c.duration_minutes;
+      document.getElementById('edit-class-capacity').value = c.capacity;
+      document.getElementById('edit-class-instructor').value = c.instructor_name;
+      document.getElementById('edit-class-room').value = c.room;
+
+      const catSel = document.getElementById('edit-class-category');
+      const cats = [...allCategories.map(x => x.name)];
+      if (c.category && !cats.includes(c.category)) cats.unshift(c.category);
+      catSel.innerHTML = cats.map(name => `<option value="${name}">${name}</option>`).join('');
+      catSel.value = c.category;
+
+      document.getElementById('edit-class-modal').classList.add('open');
+    }
+
+    function closeEditClassModal() {
+      document.getElementById('edit-class-modal').classList.remove('open');
+    }
+
+    async function handleEditClassSubmit(e) {
+      e.preventDefault();
+      const classId = document.getElementById('edit-class-id').value;
+      const c = allClasses.find(x => x.id === classId);
+      const capacity = parseInt(document.getElementById('edit-class-capacity').value, 10);
+      if (c && capacity < c.booked_count) {
+        return showToast(`目前已有 ${c.booked_count} 人預約，人數上限不可低於已預約人數`, 'error');
+      }
+      const btn = document.getElementById('save-edit-class-btn');
+      btn.disabled = true;
+      btn.textContent = '儲存中...';
+
+      const { error } = await supabaseClient.from('classes').update({
+        title: document.getElementById('edit-class-title').value.trim(),
+        category: document.getElementById('edit-class-category').value,
+        starts_at: new Date(document.getElementById('edit-class-start').value).toISOString(),
+        duration_minutes: parseInt(document.getElementById('edit-class-duration').value, 10) || 60,
+        capacity: Math.min(18, Math.max(1, capacity || 18)),
+        instructor_name: document.getElementById('edit-class-instructor').value.trim(),
+        room: document.getElementById('edit-class-room').value.trim()
+      }).eq('id', classId);
+
+      btn.disabled = false;
+      btn.textContent = '儲存修改';
+
+      if (error) return showToast('修改失敗：' + error.message, 'error');
+      closeEditClassModal();
+      showToast('課程內容已更新！', 'success');
+      await refreshAllData();
+    }
+
+    async function adminDeleteClassById(classId) {
+      if (!confirm('確定要刪除此課程嗎？系統將自動退還所有正取學員 1 點。')) return;
+      const { error } = await supabaseClient.rpc('admin_delete_class', { p_class_id: classId });
+      if (error) return showToast(error.message, 'error');
+      showToast('課程已刪除並完成退點', 'success');
       await refreshAllData();
     }
 
