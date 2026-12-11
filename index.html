@@ -333,10 +333,10 @@
               <div style="font-size:1.5rem;font-weight:700;color:var(--primary);" id="member-credits">0 點</div>
               <div class="muted" id="member-expiry">效期：尚未購課</div>
             </div>
-            <div style="text-align:right;font-size:0.82rem;color:var(--muted);max-width:340px;">
+            <div style="text-align:right;font-size:0.82rem;color:var(--muted);max-width:440px;">
               • 每點 NT$ 100（單次購買 20 點），每堂依設定扣 0.5–5 點<br/>
               • 3 小時前取消退點；3 小時內取消<strong>不退點</strong><br/>
-              • 候補不先扣點，<strong>3 小時內候補於報到完成才扣點</strong>
+              • <strong>3 小時前候補成功立即扣點</strong>；3 小時內候補於<strong>報到完成才扣點</strong>（未報到不扣點）
             </div>
           </div>
         </div>
@@ -617,8 +617,8 @@
 
   <script>
     // 請將以下兩行替換為你的 Supabase Project URL 與 anon public 金鑰
-    const DEFAULT_SUPABASE_URL = "https://sdgfbslgutxfwktihkhp.supabase.co";
-    const DEFAULT_SUPABASE_ANON_KEY = "sb_publishable_6J6jc_GLp0l1iCLu3ViVig_WHo31zXe";
+    const DEFAULT_SUPABASE_URL = "https://你的專案ID.supabase.co";
+    const DEFAULT_SUPABASE_ANON_KEY = "你的_ANON_PUBLIC_KEY";
 
     let supabaseClient = null;
     let currentUser = null;
