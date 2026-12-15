@@ -354,11 +354,13 @@
         <div class="tabs">
           <button class="tab-btn active" onclick="switchMemberTab('schedule', this)">📅 近期課表</button>
           <button class="tab-btn" onclick="switchMemberTab('my-bookings', this)">🎫 我的預約 / 報到碼</button>
+          <button class="tab-btn" onclick="switchMemberTab('class-history', this)">📚 上課紀錄</button>
           <button class="tab-btn" onclick="switchMemberTab('credits', this)">💳 匯款購課與明細</button>
         </div>
 
         <div id="member-tab-schedule" class="grid"></div>
         <div id="member-tab-my-bookings" class="hidden"></div>
+        <div id="member-tab-class-history" class="hidden"></div>
         <div id="member-tab-credits" class="hidden">
           <div class="card">
             <h3>購買點數儲值（每點 NT$ 100 / 每次 20 點 / NT$ 2,000）</h3>
@@ -740,8 +742,8 @@
 
   <script>
     // 請將以下兩行替換為你的 Supabase Project URL 與 anon public 金鑰
-    const DEFAULT_SUPABASE_URL = "https://sdgfbslgutxfwktihkhp.supabase.co";
-    const DEFAULT_SUPABASE_ANON_KEY = "sb_publishable_6J6jc_GLp0l1iCLu3ViVig_WHo31zXe";
+    const DEFAULT_SUPABASE_URL = "https://你的專案ID.supabase.co";
+    const DEFAULT_SUPABASE_ANON_KEY = "你的_ANON_PUBLIC_KEY";
     // 選填：若要一鍵直接開啟特定 LINE 官方帳號對話，請填入 @ 開頭的官方帳號 ID（留空則由 LINE 選擇傳送對象）
     const LINE_OA_ID = "";
 
@@ -756,6 +758,8 @@
     let allNotifications = [];
     let guideShownThisSession = false;
     let myBookings = [];
+    let allMyBookingHistory = [];
+    let classHistoryFilter = 'all';
     let allProfiles = [];
     let html5QrScanner = null;
     let currentScannerMode = 'student';
@@ -958,6 +962,7 @@
       guideShownThisSession = false;
       allProfiles = [];
       myBookings = [];
+      allMyBookingHistory = [];
       document.getElementById('member-section').classList.remove('hidden');
       document.getElementById('admin-section').classList.add('hidden');
       document.getElementById('role-switch-btn').classList.add('hidden');
@@ -1025,9 +1030,15 @@
         .from('bookings')
         .select('*, classes(*)')
         .eq('user_id', currentUser.id)
-        .in('status', ['booked', 'waitlist'])
         .order('created_at', { ascending: false });
-      myBookings = bookings || [];
+      const allB = bookings || [];
+      allMyBookingHistory = allB;
+      const hiddenLocal = getLocalHiddenBookings();
+      myBookings = allB.filter(b =>
+        (b.status === 'booked' || b.status === 'waitlist') &&
+        !b.hidden_by_student &&
+        !hiddenLocal.includes(b.id)
+      );
 
       const { data: notifs } = await supabaseClient
         .from('system_notifications')
@@ -1038,6 +1049,7 @@
       renderMemberNotifications();
       renderSchedule();
       renderMyBookings();
+      renderClassHistory();
       await loadCreditLogs();
       if (isAdminView) await loadAdminData();
     }
@@ -1086,18 +1098,82 @@
       }).join('');
     }
 
+    function getLocalHiddenBookings() {
+      if (!currentUser) return [];
+      try {
+        return JSON.parse(localStorage.getItem(`shake_yoga_hidden_bookings_${currentUser.id}`) || '[]');
+      } catch {
+        return [];
+      }
+    }
+
+    function addLocalHiddenBookings(ids) {
+      if (!currentUser || !ids.length) return;
+      const merged = Array.from(new Set([...getLocalHiddenBookings(), ...ids]));
+      localStorage.setItem(`shake_yoga_hidden_bookings_${currentUser.id}`, JSON.stringify(merged));
+    }
+
+    function isBookingClassPast(c) {
+      if (!c) return false;
+      const endMs = new Date(c.starts_at).getTime() + (c.duration_minutes || 60) * 60000;
+      return Date.now() > endMs;
+    }
+
+    async function deletePastBooking(bookingId) {
+      addLocalHiddenBookings([bookingId]);
+      const { error } = await supabaseClient.rpc('hide_past_booking', { p_booking_id: bookingId });
+      if (error && !/Could not find the function/i.test(error.message || '')) {
+        console.warn('hide_past_booking warning:', error.message);
+      }
+      myBookings = myBookings.filter(b => b.id !== bookingId);
+      renderMyBookings();
+      showToast('已從我的預約移除該筆過往紀錄（上課紀錄仍會保留）', 'success');
+    }
+
+    async function clearAllPastBookings() {
+      const pastIds = myBookings.filter(b => isBookingClassPast(b.classes)).map(b => b.id);
+      if (!pastIds.length) return;
+      if (!confirm(`確定要刪除全部 ${pastIds.length} 筆已過課程時間的預約資訊嗎？（「上課紀錄」中的資料仍會保留）`)) return;
+      addLocalHiddenBookings(pastIds);
+      const { error } = await supabaseClient.rpc('hide_all_past_bookings');
+      if (error && !/Could not find the function/i.test(error.message || '')) {
+        console.warn('hide_all_past_bookings warning:', error.message);
+      }
+      myBookings = myBookings.filter(b => !pastIds.includes(b.id));
+      renderMyBookings();
+      showToast(`已清除 ${pastIds.length} 筆過往預約資訊`, 'success');
+    }
+
     function renderMyBookings() {
       const container = document.getElementById('member-tab-my-bookings');
       if (!myBookings.length) {
         container.innerHTML = '<div class="card muted">您目前沒有進行中的預約或候補課程。</div>';
         return;
       }
-      container.innerHTML = myBookings.map(b => {
+
+      const sorted = [...myBookings].sort((a, b) => {
+        const ta = a.classes ? new Date(a.classes.starts_at).getTime() : 0;
+        const tb = b.classes ? new Date(b.classes.starts_at).getTime() : 0;
+        return ta - tb;
+      });
+      const pastCount = sorted.filter(b => isBookingClassPast(b.classes)).length;
+
+      const headerBar = pastCount > 0
+        ? `<div class="card" style="padding:12px 16px;margin-bottom:12px;background:#fffbeb;border-color:#fde68a;">
+            <div class="row">
+              <span style="font-size:0.9rem;color:#92400e;">共有 <strong>${pastCount}</strong> 筆課程時間已過的預約紀錄（已自動更新報到狀態）</span>
+              <button class="btn btn-danger-outline btn-sm" onclick="clearAllPastBookings()">🗑️ 一鍵刪除過往預約</button>
+            </div>
+          </div>`
+        : '';
+
+      container.innerHTML = headerBar + sorted.map(b => {
         const c = b.classes;
         if (!c) return '';
         const diffHours = (new Date(c.starts_at) - new Date()) / 3600000;
         const isWaitlist = b.status === 'waitlist';
         const hasStarted = diffHours <= 0;
+        const isPast = isBookingClassPast(c);
         const within3h = diffHours > 0 && diffHours < 3;
 
         let cancelBtn = '';
@@ -1115,28 +1191,111 @@
           ? `<button class="btn btn-outline btn-sm" onclick="openCalendarModal('${c.id}', false)">📅 加入行事曆</button>`
           : '';
 
-        const qrBtn = !b.checked_in
-          ? `<button class="btn btn-primary btn-sm" onclick="showStudentBookingQR('${b.id}', '${c.title.replace(/'/g, "\\'")}')">🎫 出示報到 QR Code</button>`
-          : `<span class="badge badge-green">✅ 已完成報到</span>`;
+        let statusActionHtml = '';
+        if (isPast) {
+          statusActionHtml = b.checked_in
+            ? `<span class="badge badge-green">✅ 已報到</span>`
+            : `<span class="badge" style="background:#fee2e2;color:#991b1b;">❌ 未報到（課程已結束）</span>`;
+        } else {
+          statusActionHtml = !b.checked_in
+            ? `<button class="btn btn-primary btn-sm" onclick="showStudentBookingQR('${b.id}', '${c.title.replace(/'/g, "\\'")}')">🎫 出示報到 QR Code</button>`
+            : `<span class="badge badge-green">✅ 已完成報到</span>`;
+        }
+
+        const deletePastBtn = isPast
+          ? `<button class="btn btn-danger-outline btn-sm" onclick="deletePastBooking('${b.id}')">🗑️ 刪除過往預約</button>`
+          : '';
 
         return `
-          <div class="list-item">
+          <div class="list-item" style="${isPast ? 'background:#f9fafb;' : ''}">
             <div class="row">
               <div>
                 <strong>${c.title}</strong>
                 <span class="badge ${isWaitlist ? 'badge-warn' : 'badge-green'}">${isWaitlist ? '候補（報到才扣點）' : '正取'}</span>
-                <div class="muted">🕒 ${formatDateTime(c.starts_at)}</div>
-                ${isWaitlist && !b.checked_in ? '<div class="muted" style="color:var(--warn);">未報到不扣點；現場有空位時完成報到才會扣 ${c.credits_cost || 1} 點</div>' : ''}
+                ${isPast ? '<span class="badge badge-gray">已結束</span>' : ''}
+                <div class="muted">🕒 ${formatDateTime(c.starts_at)}（${c.duration_minutes || 60} 分鐘）· 🧘 ${c.instructor_name}</div>
+                ${isWaitlist && !b.checked_in && !isPast ? `<div class="muted" style="color:var(--warn);">未報到不扣點；現場有空位時完成報到才會扣 ${c.credits_cost || 1} 點</div>` : ''}
               </div>
-              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
                 ${calBtn}
-                ${qrBtn}
+                ${statusActionHtml}
                 ${cancelBtn}
+                ${deletePastBtn}
               </div>
             </div>
           </div>
         `;
       }).join('');
+    }
+
+    function setClassHistoryFilter(filter) {
+      classHistoryFilter = filter;
+      renderClassHistory();
+    }
+
+    function renderClassHistory() {
+      const container = document.getElementById('member-tab-class-history');
+      if (!container) return;
+
+      const records = allMyBookingHistory
+        .filter(b => b.classes && (b.checked_in || isBookingClassPast(b.classes) || b.status === 'cancelled'))
+        .sort((a, b) => new Date(b.classes.starts_at).getTime() - new Date(a.classes.starts_at).getTime());
+
+      const attendedTotal = records.filter(b => b.checked_in).length;
+      const now = new Date();
+      const attendedThisMonth = records.filter(b => {
+        if (!b.checked_in) return false;
+        const d = new Date(b.classes.starts_at);
+        return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
+      }).length;
+
+      const filtered = classHistoryFilter === 'attended'
+        ? records.filter(b => b.checked_in)
+        : records;
+
+      const summaryHtml = `
+        <div class="card" style="margin-bottom:14px;">
+          <div class="row" style="margin-bottom:10px;">
+            <div>
+              <h3 style="margin-bottom:4px;">📚 我的上課紀錄</h3>
+              <div class="muted">累計完成上課：<strong style="color:var(--primary);">${attendedTotal} 堂</strong>　｜　本月完成：<strong>${attendedThisMonth} 堂</strong></div>
+            </div>
+            <div style="display:flex;gap:6px;">
+              <button class="btn btn-sm ${classHistoryFilter === 'all' ? 'btn-primary' : 'btn-outline'}" onclick="setClassHistoryFilter('all')">全部紀錄</button>
+              <button class="btn btn-sm ${classHistoryFilter === 'attended' ? 'btn-primary' : 'btn-outline'}" onclick="setClassHistoryFilter('attended')">僅看已報到</button>
+            </div>
+          </div>
+          ${!filtered.length ? '<div class="muted">目前尚無上課紀錄。</div>' : filtered.map(b => {
+            const c = b.classes;
+            let badgeHtml = '';
+            if (b.checked_in) {
+              badgeHtml = '<span class="badge badge-green">✅ 已報到上課</span>';
+            } else if (b.status === 'cancelled') {
+              badgeHtml = '<span class="badge badge-gray">🔄 已取消</span>';
+            } else {
+              badgeHtml = '<span class="badge" style="background:#fee2e2;color:#991b1b;">❌ 未報到</span>';
+            }
+            const checkinNote = b.checked_in && b.checked_in_at
+              ? ` · 報到時間：${formatDateTime(b.checked_in_at)}`
+              : '';
+            return `
+              <div class="list-item">
+                <div class="row">
+                  <div>
+                    <strong>${c.title}</strong>
+                    <span class="badge badge-gray">${c.category}</span>
+                    ${badgeHtml}
+                    <div class="muted">🕒 ${formatDateTime(c.starts_at)}（${c.duration_minutes || 60} 分鐘）· 🧘 ${c.instructor_name}${checkinNote}</div>
+                  </div>
+                  <div class="muted" style="font-size:0.85rem;">${c.credits_cost || 1} 點</div>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+
+      container.innerHTML = summaryHtml;
     }
 
     async function bookClass(classId) {
@@ -1243,7 +1402,7 @@
     }
 
     function switchMemberTab(tab, btn) {
-      ['schedule', 'my-bookings', 'credits'].forEach(t => {
+      ['schedule', 'my-bookings', 'class-history', 'credits'].forEach(t => {
         document.getElementById(`member-tab-${t}`).classList.toggle('hidden', t !== tab);
       });
       btn.parentElement.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
