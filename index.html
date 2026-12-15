@@ -310,6 +310,13 @@
         <button id="forgot-pwd-link" type="button" class="btn btn-sm" style="background:none;color:var(--primary);text-decoration:underline;" onclick="switchAuthMode('forgot')">忘記密碼？寄送重設密碼信</button>
         <button id="back-login-link" type="button" class="btn btn-sm hidden" style="background:none;color:var(--muted);text-decoration:underline;" onclick="switchAuthMode('login')">返回登入畫面</button>
       </div>
+
+      <div id="social-auth-section" style="margin-top:18px;padding-top:16px;border-top:1px solid var(--border);">
+        <div class="muted" style="text-align:center;margin-bottom:10px;font-size:0.84rem;">或使用 LINE 快速註冊／登入</div>
+        <button type="button" class="btn" style="width:100%;justify-content:center;background:#06C755;color:#ffffff;" onclick="loginWithLine()">
+          <span>💬</span> 使用 LINE 帳號登入／註冊
+        </button>
+      </div>
     </div>
 
     <!-- 主系統畫面 -->
@@ -742,10 +749,12 @@
 
   <script>
     // 請將以下兩行替換為你的 Supabase Project URL 與 anon public 金鑰
-    const DEFAULT_SUPABASE_URL = "https://sdgfbslgutxfwktihkhp.supabase.co";
-    const DEFAULT_SUPABASE_ANON_KEY = "sb_publishable_6J6jc_GLp0l1iCLu3ViVig_WHo31zXe";
+    const DEFAULT_SUPABASE_URL = "https://你的專案ID.supabase.co";
+    const DEFAULT_SUPABASE_ANON_KEY = "你的_ANON_PUBLIC_KEY";
     // 選填：若要一鍵直接開啟特定 LINE 官方帳號對話，請填入 @ 開頭的官方帳號 ID（留空則由 LINE 選擇傳送對象）
     const LINE_OA_ID = "";
+    // 選填：若啟用「LINE 帳號登入／註冊」，請填入 LINE Developers 的 LINE Login Channel ID
+    const LINE_CHANNEL_ID = "";
 
     let supabaseClient = null;
     let currentUser = null;
@@ -823,6 +832,14 @@
         }
       });
 
+      const lineCode = params.get('code');
+      const lineState = params.get('state');
+      if (lineCode && lineState === 'shake_line_login') {
+        window.history.replaceState({}, document.title, window.location.pathname);
+        await handleLineCallback(lineCode);
+        return;
+      }
+
       const { data: { session } } = await supabaseClient.auth.getSession();
       if (session?.user) {
         await onLoggedIn(session.user);
@@ -858,6 +875,44 @@
     function togglePasswordVisibility() {
       const inp = document.getElementById('auth-password');
       inp.type = inp.type === 'password' ? 'text' : 'password';
+    }
+
+    function loginWithLine() {
+      if (!LINE_CHANNEL_ID) {
+        return showToast('LINE 登入尚未設定 LINE_CHANNEL_ID，請先完成 LINE Developers 設定或改用 Email 登入', 'error');
+      }
+      const redirectUri = window.location.origin + window.location.pathname;
+      const lineUrl = `https://access.line.me/oauth2/v2.1/authorize?response_type=code&client_id=${encodeURIComponent(LINE_CHANNEL_ID)}&redirect_uri=${encodeURIComponent(redirectUri)}&state=shake_line_login&scope=profile%20openid%20email`;
+      window.location.href = lineUrl;
+    }
+
+    async function handleLineCallback(code) {
+      showToast('正在驗證 LINE 帳號登入...');
+      try {
+        const redirectUri = window.location.origin + window.location.pathname;
+        const { data, error } = await supabaseClient.functions.invoke('line-auth', {
+          body: { code, redirect_uri: redirectUri }
+        });
+        if (error || !data?.token_hash) {
+          showToast('LINE 登入失敗：' + (error?.message || data?.error || '無法取得登入憑證'), 'error');
+          showAuthView();
+          return;
+        }
+        const { data: otpData, error: otpErr } = await supabaseClient.auth.verifyOtp({
+          token_hash: data.token_hash,
+          type: 'magiclink'
+        });
+        if (otpErr || !otpData?.user) {
+          showToast('LINE 登入驗證失敗：' + (otpErr?.message || '請稍後再試'), 'error');
+          showAuthView();
+          return;
+        }
+        showToast('LINE 帳號登入成功！', 'success');
+        await onLoggedIn(otpData.user);
+      } catch (err) {
+        showToast('LINE 登入發生錯誤：' + String(err?.message || err), 'error');
+        showAuthView();
+      }
     }
 
     async function handleAuthSubmit(e) {
@@ -939,7 +994,7 @@
         return;
       }
 
-      const fallbackName = user.user_metadata?.full_name || user.email?.split('@')[0] || '學員';
+      const fallbackName = user.user_metadata?.full_name || user.user_metadata?.name || user.email?.split('@')[0] || '學員';
       const { data: inserted, error } = await supabaseClient
         .from('profiles')
         .upsert({ id: user.id, full_name: fallbackName }, { onConflict: 'id' })
