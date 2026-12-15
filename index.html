@@ -728,6 +728,7 @@
         <input id="delete-class-notify" type="checkbox" checked style="width:auto;" />
         <span>自動退還正取點數、生成系統通知並 Email 通知正取及候補學員</span>
       </label>
+      <div id="delete-class-error" class="hidden" style="background:#fff1f2;border:1px solid #fecdd3;color:#991b1b;padding:10px 12px;border-radius:10px;font-size:0.86rem;margin-bottom:12px;"></div>
       <div class="row">
         <button type="button" class="btn btn-outline" style="flex:1;" onclick="closeDeleteClassModal()">返回</button>
         <button type="button" id="confirm-delete-class-btn" class="btn btn-danger" style="flex:1;" onclick="confirmDeleteClass()">確認取消並退點</button>
@@ -739,8 +740,8 @@
 
   <script>
     // 請將以下兩行替換為你的 Supabase Project URL 與 anon public 金鑰
-    const DEFAULT_SUPABASE_URL = "https://sdgfbslgutxfwktihkhp.supabase.co";
-    const DEFAULT_SUPABASE_ANON_KEY = "sb_publishable_6J6jc_GLp0l1iCLu3ViVig_WHo31zXe";
+    const DEFAULT_SUPABASE_URL = "https://你的專案ID.supabase.co";
+    const DEFAULT_SUPABASE_ANON_KEY = "你的_ANON_PUBLIC_KEY";
     // 選填：若要一鍵直接開啟特定 LINE 官方帳號對話，請填入 @ 開頭的官方帳號 ID（留空則由 LINE 選擇傳送對象）
     const LINE_OA_ID = "";
 
@@ -1489,30 +1490,57 @@
 
       if (error) return showToast('修改失敗：' + error.message, 'error');
 
+      let emailSummary = '';
       if (shouldNotify) {
-        await supabaseClient.from('system_notifications').insert({
+        const { error: notifErr } = await supabaseClient.from('system_notifications').insert({
           title: `課程異動：${newTitle}`,
           content: `上課時間：${formatDateTime(newStartIso)}\n異動內容：${finalReason}`,
           category: 'class_update',
           created_by: currentUser.id
         });
-        const { data: targets } = await supabaseClient.rpc('admin_get_class_notify_targets', { p_class_id: classId });
-        if (Array.isArray(targets) && targets.length) {
-          supabaseClient.functions.invoke('notify-waitlist-email', {
-            body: {
-              event_type: 'class_updated',
-              recipients: targets,
-              class_title: newTitle,
-              class_starts_at: newStartIso,
-              reason: finalReason
-            }
-          }).catch(() => {});
+        if (notifErr) console.warn('system_notifications insert error:', notifErr.message);
+
+        const { data: targets, error: targetsError } = await supabaseClient.rpc('admin_get_class_notify_targets', { p_class_id: classId });
+        if (targetsError) {
+          emailSummary = `（無法取得學員名單，請確認已執行 migration_v3.sql：${targetsError.message}）`;
+        } else if (Array.isArray(targets) && targets.length) {
+          const mailRes = await invokeNotifyEmail({
+            event_type: 'class_updated',
+            recipients: targets,
+            class_title: newTitle,
+            class_starts_at: newStartIso,
+            reason: finalReason
+          });
+          if (mailRes.errorMsg) {
+            emailSummary = `（寄信失敗：${mailRes.errorMsg}）`;
+          } else if (mailRes.failed > 0) {
+            emailSummary = `（寄出 ${mailRes.sent} 封、失敗 ${mailRes.failed} 封：${mailRes.firstError}）`;
+          } else {
+            emailSummary = `（已寄出 ${mailRes.sent} 封 Email 通知）`;
+          }
+        } else {
+          emailSummary = '（目前尚無已選課或候補學員，無須寄信）';
         }
       }
 
       closeEditClassModal();
-      showToast(shouldNotify ? '課程已更新，並已發布系統通知與寄信！' : '課程內容已更新！', 'success');
+      const hasMailWarn = emailSummary.includes('失敗') || emailSummary.includes('無法');
+      showToast(shouldNotify ? `課程已更新並發布通知${emailSummary}` : '課程內容已更新！', hasMailWarn ? 'error' : 'success');
       await refreshAllData();
+    }
+
+    async function invokeNotifyEmail(payload) {
+      try {
+        const { data, error } = await supabaseClient.functions.invoke('notify-waitlist-email', { body: payload });
+        if (error) return { sent: 0, failed: 1, errorMsg: error.message || 'Edge Function 呼叫失敗' };
+        if (data && data.error) return { sent: 0, failed: 1, errorMsg: data.error };
+        const sent = data?.sent ?? 0;
+        const failed = data?.failed ?? 0;
+        const firstError = data?.errors?.[0]?.message || '';
+        return { sent, failed, firstError, errorMsg: '' };
+      } catch (err) {
+        return { sent: 0, failed: 1, errorMsg: String(err?.message || err) };
+      }
     }
 
     function adminDeleteClassById(classId) {
@@ -1523,6 +1551,8 @@
         : '';
       document.getElementById('delete-class-reason').value = '課程停開取消';
       document.getElementById('delete-class-notify').checked = true;
+      const errBox = document.getElementById('delete-class-error');
+      if (errBox) { errBox.textContent = ''; errBox.classList.add('hidden'); }
       document.getElementById('delete-class-modal').classList.add('open');
     }
 
@@ -1534,45 +1564,78 @@
       const classId = document.getElementById('delete-class-id').value;
       const reason = document.getElementById('delete-class-reason').value.trim() || '課程停開取消';
       const shouldNotify = document.getElementById('delete-class-notify').checked;
+      const errBox = document.getElementById('delete-class-error');
+      if (errBox) { errBox.textContent = ''; errBox.classList.add('hidden'); }
 
       const btn = document.getElementById('confirm-delete-class-btn');
       btn.disabled = true;
       btn.textContent = '處理中...';
 
-      const { data, error } = await supabaseClient.rpc('admin_delete_class', {
-        p_class_id: classId,
-        p_reason: reason
-      });
-
-      btn.disabled = false;
-      btn.textContent = '確認取消並退點';
-
-      if (error) return showToast(error.message, 'error');
-
-      if (shouldNotify && data) {
-        await supabaseClient.from('system_notifications').insert({
-          title: `課程取消：${data.class_title}`,
-          content: `原訂時間：${formatDateTime(data.class_starts_at)}\n取消原因：${data.reason}\n正取學員已自動退還 ${data.cost} 點。`,
-          category: 'class_cancel',
-          created_by: currentUser.id
+      try {
+        let { data, error } = await supabaseClient.rpc('admin_delete_class', {
+          p_class_id: classId,
+          p_reason: reason
         });
-        if (Array.isArray(data.targets) && data.targets.length) {
-          supabaseClient.functions.invoke('notify-waitlist-email', {
-            body: {
+
+        let usedLegacyRpc = false;
+        if (error && /Could not find the function|function public\.admin_delete_class/i.test(error.message || '')) {
+          const fallback = await supabaseClient.rpc('admin_delete_class', { p_class_id: classId });
+          if (!fallback.error) {
+            error = null;
+            usedLegacyRpc = true;
+          } else {
+            error = fallback.error;
+          }
+        }
+
+        if (error) {
+          if (errBox) {
+            errBox.textContent = '刪除失敗：' + error.message;
+            errBox.classList.remove('hidden');
+          }
+          showToast('刪除失敗：' + error.message, 'error');
+          return;
+        }
+
+        let emailSummary = '';
+        if (shouldNotify && data) {
+          const { error: notifErr } = await supabaseClient.from('system_notifications').insert({
+            title: `課程取消：${data.class_title}`,
+            content: `原訂時間：${formatDateTime(data.class_starts_at)}\n取消原因：${data.reason}\n正取學員已自動退還 ${data.cost} 點。`,
+            category: 'class_cancel',
+            created_by: currentUser.id
+          });
+          if (notifErr) console.warn('system_notifications insert error:', notifErr.message);
+
+          if (Array.isArray(data.targets) && data.targets.length) {
+            const mailRes = await invokeNotifyEmail({
               event_type: 'class_cancelled',
               recipients: data.targets,
               class_title: data.class_title,
               class_starts_at: data.class_starts_at,
               cost: data.cost,
               reason: data.reason
+            });
+            if (mailRes.errorMsg) {
+              emailSummary = `（寄信失敗：${mailRes.errorMsg}）`;
+            } else if (mailRes.failed > 0) {
+              emailSummary = `（寄出 ${mailRes.sent} 封、失敗 ${mailRes.failed} 封：${mailRes.firstError}）`;
+            } else {
+              emailSummary = `（已寄出 ${mailRes.sent} 封退點通知信）`;
             }
-          }).catch(() => {});
+          }
+        } else if (usedLegacyRpc) {
+          emailSummary = '（提醒：尚未執行 migration_v3.sql，本次未寄出取消通知信）';
         }
-      }
 
-      closeDeleteClassModal();
-      showToast('課程已取消刪除、完成退點並發送通知！', 'success');
-      await refreshAllData();
+        closeDeleteClassModal();
+        const hasMailWarn = emailSummary.includes('失敗') || usedLegacyRpc;
+        showToast(`課程已取消刪除並完成退點${emailSummary}`, hasMailWarn ? 'error' : 'success');
+        await refreshAllData();
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '確認取消並退點';
+      }
     }
 
     function adminDeleteSelectedClass() {
@@ -1644,23 +1707,32 @@
       });
       if (error) return showToast('發布失敗：' + error.message, 'error');
 
+      let emailSummary = '';
       if (sendEmail) {
-        const { data: members } = await supabaseClient.rpc('admin_get_all_member_emails');
-        if (Array.isArray(members) && members.length) {
-          supabaseClient.functions.invoke('notify-waitlist-email', {
-            body: {
-              event_type: 'system_notice',
-              recipients: members,
-              notice_title: title,
-              notice_content: content
-            }
-          }).catch(() => {});
+        const { data: members, error: membersErr } = await supabaseClient.rpc('admin_get_all_member_emails');
+        if (membersErr) {
+          emailSummary = `（取得學員名單失敗：${membersErr.message}）`;
+        } else if (Array.isArray(members) && members.length) {
+          const mailRes = await invokeNotifyEmail({
+            event_type: 'system_notice',
+            recipients: members,
+            notice_title: title,
+            notice_content: content
+          });
+          if (mailRes.errorMsg) {
+            emailSummary = `（寄信失敗：${mailRes.errorMsg}）`;
+          } else if (mailRes.failed > 0) {
+            emailSummary = `（寄出 ${mailRes.sent} 封、失敗 ${mailRes.failed} 封：${mailRes.firstError}）`;
+          } else {
+            emailSummary = `（已寄出 ${mailRes.sent} 封 Email）`;
+          }
         }
       }
 
       document.getElementById('sys-notice-title').value = '';
       document.getElementById('sys-notice-content').value = '';
-      showToast(sendEmail ? '已發布系統通知並寄送 Email 給全體學員！' : '已發布系統通知！', 'success');
+      const hasPubWarn = emailSummary.includes('失敗');
+      showToast(sendEmail ? `已發布系統通知${emailSummary}` : '已發布系統通知！', hasPubWarn ? 'error' : 'success');
       await refreshAllData();
     }
 
