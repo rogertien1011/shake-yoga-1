@@ -330,6 +330,7 @@
           <button id="role-switch-btn" class="btn btn-light btn-sm hidden" onclick="toggleAdminView()">切換老師管理端</button>
           <button class="btn btn-light btn-sm" onclick="openGuideModal(true)">📖 使用說明</button>
           <button class="btn btn-light btn-sm" onclick="openScannerModal('student')">📷 掃碼報到</button>
+          <button class="btn btn-light btn-sm" onclick="openEditNameModal(false)">✏️ 修改姓名</button>
           <button class="btn btn-light btn-sm" onclick="openChangePasswordModal()">🔑 更改密碼</button>
           <button class="btn btn-light btn-sm" onclick="handleLogout()">登出</button>
         </div>
@@ -659,6 +660,24 @@
     </div>
   </div>
 
+  <!-- 修改點名姓名 Modal -->
+  <div id="edit-name-modal" class="modal-backdrop">
+    <div class="modal">
+      <h3>修改點名名單姓名</h3>
+      <p id="edit-name-hint" class="muted">設定顯示於老師點名名單與匯款對帳的姓名，方便老師辨識。</p>
+      <form onsubmit="handleEditNameSubmit(event)" autocomplete="off">
+        <div class="form-group">
+          <label>顯示姓名（例如：王小明 / 小花）</label>
+          <input id="edit-name-input" type="text" required maxlength="40" placeholder="請輸入老師方便辨識的姓名" />
+        </div>
+        <div class="row" style="margin-top:16px;">
+          <button type="button" class="btn btn-outline" style="flex:1;" onclick="closeEditNameModal()">稍後再說</button>
+          <button type="submit" id="save-name-btn" class="btn btn-primary" style="flex:1;">儲存姓名</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- 更改密碼 Modal -->
   <div id="change-password-modal" class="modal-backdrop">
     <div class="modal">
@@ -693,7 +712,7 @@
       <h3 style="color:var(--primary);margin-bottom:8px;">📖 SHAKE YOGA 學員操作指南</h3>
       <p class="muted" style="margin-top:0;">歡迎來到 SHAKE YOGA！以下為快速上手說明：</p>
       <div class="list-item" style="font-size:0.9rem;line-height:1.65;">
-        <p style="margin:0 0 8px;"><strong>1. 帳號登入、購買點數與異動查詢</strong><br/>可使用 <strong>Email</strong> 或 <strong>LINE 帳號</strong>註冊登入。點數每點 NT$ 100，每次購買 20 點 NT$ 2,000（效期 3 個月）。請匯款至 <strong>台新銀行（812）帳號 2054-10100-34286</strong>，再至「<strong>💳 匯款購課與明細</strong>」輸入帳號末五碼送出（亦可一鍵複製帳號與 LINE 通知老師對帳）；下方可依項目（購買入點、約課扣點、取消退點、老師調整）與時間區間查詢明細。<br/><span class="muted">（若原本仍有剩餘點數，加購核發後會與新點數合併，效期一併自核發日起展延 3 個月。）</span></p>
+        <p style="margin:0 0 8px;"><strong>1. 帳號登入、購買點數與異動查詢</strong><br/>可使用 <strong>Email</strong> 或 <strong>LINE 帳號</strong>註冊登入（使用 LINE 登入後可隨時點右上角「<strong>✏️ 修改姓名</strong>」更改顯示於點名名單的姓名，方便老師辨識）。點數每點 NT$ 100，每次購買 20 點 NT$ 2,000（效期 3 個月）。請匯款至 <strong>台新銀行（812）帳號 2054-10100-34286</strong>，再至「<strong>💳 匯款購課與明細</strong>」輸入帳號末五碼送出（亦可一鍵複製帳號與 LINE 通知老師對帳）；下方可依項目（購買入點、約課扣點、取消退點、老師調整）與時間區間查詢明細。<br/><span class="muted">（若原本仍有剩餘點數，加購核發後會與新點數合併，效期一併自核發日起展延 3 個月。）</span></p>
         <p style="margin:0 0 8px;"><strong>2. 選課預約、候補與行事曆</strong><br/>在「<strong>📅 近期課表</strong>」點選「立即預約」會依該堂設定扣除點數（0.5–5 點）；若已額滿可「加入候補」（每堂候補上限為開班人數 <strong>30% 無條件進位</strong>，<strong>候補時不先扣點</strong>）。預約或候補後皆可一鍵加入 Google / Apple 行事曆。</p>
         <p style="margin:0 0 8px;"><strong>3. 到教室報到、過往預約與上課紀錄</strong><br/>• <strong>自己掃教室碼</strong>：點右上角「<strong>📷 掃碼報到</strong>」（或用手機相機／LINE）掃描教室現場顯示的課程 QR Code。<br/>• <strong>給老師掃個人碼</strong>：至「<strong>🎫 我的預約 / 報到碼</strong>」點「出示報到 QR Code」讓老師掃描。<br/>• <strong>過往預約與上課紀錄</strong>：課程時間結束後，「我的預約」會自動更新為「已報到」或「未報到」，可單筆刪除或一鍵清除過往預約；所有歷史明細與累計堂數皆會完整保留於「<strong>📚 上課紀錄</strong>」分頁。</p>
         <p style="margin:0;"><strong>4. 取消規則與系統通知</strong><br/>• <strong>開課 3 小時以前取消</strong>：取消者退還該堂點數；遞補上的候補學員<strong>視同正式學員，會馬上扣點</strong>並收到 Email 通知。<br/>• <strong>開課前 3 小時內取消</strong>：取消者<strong>不退點</strong>；候補學員<strong>先不扣點</strong>，直到<strong>現場報到完成才扣點</strong>（未報到不扣點）。<br/>• <strong>課程異動／取消／公告</strong>：若有調課、取消退點或系統公告，首頁會顯示「<strong>🔔 系統公告通知</strong>」並同步寄發 Email。</p>
@@ -792,12 +811,12 @@
 
   <script>
     // 請將以下兩行替換為你的 Supabase Project URL 與 anon public 金鑰
-    const DEFAULT_SUPABASE_URL = "https://sdgfbslgutxfwktihkhp.supabase.co";
-    const DEFAULT_SUPABASE_ANON_KEY = "sb_publishable_6J6jc_GLp0l1iCLu3ViVig_WHo31zXe";
+    const DEFAULT_SUPABASE_URL = "https://你的專案ID.supabase.co";
+    const DEFAULT_SUPABASE_ANON_KEY = "你的_ANON_PUBLIC_KEY";
     // 選填：若要一鍵直接開啟特定 LINE 官方帳號對話，請填入 @ 開頭的官方帳號 ID（留空則由 LINE 選擇傳送對象）
     const LINE_OA_ID = "";
     // 選填：若啟用「LINE 帳號登入／註冊」，請填入 LINE Developers 的 LINE Login Channel ID
-    const LINE_CHANNEL_ID = "2013190684";
+    const LINE_CHANNEL_ID = "";
 
     let supabaseClient = null;
     let currentUser = null;
@@ -954,6 +973,11 @@
         }
         showToast('LINE 帳號登入成功！', 'success');
         await onLoggedIn(otpData.user);
+        const promptedKey = 'shake_yoga_name_prompted_' + otpData.user.id;
+        if (localStorage.getItem(promptedKey) !== '1') {
+          localStorage.setItem(promptedKey, '1');
+          openEditNameModal(true);
+        }
       } catch (err) {
         showToast('LINE 登入發生錯誤：' + String(err?.message || err), 'error');
         showAuthView();
@@ -2658,6 +2682,47 @@
     function toggleInputVisibility(id) {
       const inp = document.getElementById(id);
       inp.type = inp.type === 'password' ? 'text' : 'password';
+    }
+
+    function openEditNameModal(fromLineLogin = false) {
+      document.getElementById('edit-name-input').value = currentProfile?.full_name || '';
+      document.getElementById('edit-name-hint').textContent = fromLineLogin
+        ? '您已透過 LINE 帳號登入！請確認或修改顯示於老師點名名單的姓名（例如真實姓名），方便老師辨識。'
+        : '設定顯示於老師點名名單與匯款對帳的姓名，方便老師辨識。';
+      document.getElementById('edit-name-modal').classList.add('open');
+    }
+
+    function closeEditNameModal() {
+      document.getElementById('edit-name-modal').classList.remove('open');
+    }
+
+    async function handleEditNameSubmit(e) {
+      e.preventDefault();
+      if (!currentUser) return;
+      const newName = document.getElementById('edit-name-input').value.trim();
+      if (!newName) return showToast('請輸入姓名', 'error');
+
+      const btn = document.getElementById('save-name-btn');
+      btn.disabled = true;
+      btn.textContent = '儲存中...';
+
+      const { error } = await supabaseClient
+        .from('profiles')
+        .update({ full_name: newName })
+        .eq('id', currentUser.id);
+
+      if (!error) {
+        await supabaseClient.auth.updateUser({ data: { full_name: newName } }).catch(() => {});
+      }
+
+      btn.disabled = false;
+      btn.textContent = '儲存姓名';
+
+      if (error) return showToast('修改失敗：' + error.message, 'error');
+      localStorage.setItem('shake_yoga_name_prompted_' + currentUser.id, '1');
+      closeEditNameModal();
+      showToast(`已更新點名姓名為「${newName}」`, 'success');
+      await refreshAllData();
     }
 
     function openChangePasswordModal(isRecovery = false) {
