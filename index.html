@@ -371,7 +371,16 @@
         <div id="member-tab-credits" class="hidden">
           <div class="card">
             <h3>購買點數儲值（每點 NT$ 100 / 每次 20 點 / NT$ 2,000）</h3>
-            <p class="muted">請先匯款 NT$ 2,000 至 SHAKE YOGA 銀行帳戶，再填寫帳號後五碼送出，由 Vincent 老師對帳後核發 20 點（效期 3 個月）。</p>
+            <p class="muted">請先匯款 NT$ 2,000 至下方指定銀行帳戶，再填寫您匯出帳號的後五碼送出，由 Vincent 老師對帳後核發 20 點（效期 3 個月）。</p>
+            <div style="background:#edf7f2;border:1px solid #ccebd9;border-radius:10px;padding:12px 14px;margin-bottom:14px;">
+              <div class="row">
+                <div style="line-height:1.7;">
+                  <div><strong>🏦 匯款銀行（代碼）：</strong>台新銀行（812）</div>
+                  <div><strong>💳 匯款帳號：</strong><code style="font-size:1.05rem;font-weight:700;color:var(--primary-dark);background:#ffffff;padding:2px 8px;border-radius:6px;border:1px solid #ccebd9;">2054-10100-34286</code></div>
+                </div>
+                <button type="button" class="btn btn-outline btn-sm" onclick="copyBankAccount()">📋 複製匯款帳號</button>
+              </div>
+            </div>
             <div class="row">
               <input id="transfer-last5" type="text" maxlength="5" placeholder="請輸入匯款帳號後五碼" style="max-width:240px;" />
               <button class="btn btn-primary" onclick="submitTransferRequest()">送出對帳申請</button>
@@ -684,7 +693,7 @@
       <h3 style="color:var(--primary);margin-bottom:8px;">📖 SHAKE YOGA 學員操作指南</h3>
       <p class="muted" style="margin-top:0;">歡迎來到 SHAKE YOGA！以下為快速上手說明：</p>
       <div class="list-item" style="font-size:0.9rem;line-height:1.65;">
-        <p style="margin:0 0 8px;"><strong>1. 帳號登入、購買點數與異動查詢</strong><br/>可使用 <strong>Email</strong> 或 <strong>LINE 帳號</strong>註冊登入。點數每點 NT$ 100，每次購買 20 點 NT$ 2,000（效期 3 個月）。匯款後至「<strong>💳 匯款購課與明細</strong>」輸入帳號末五碼送出，亦可一鍵傳送 LINE 訊息通知老師對帳；下方可依項目（購買入點、約課扣點、取消退點、老師調整）與時間區間查詢明細。<br/><span class="muted">（若原本仍有剩餘點數，加購核發後會與新點數合併，效期一併自核發日起展延 3 個月。）</span></p>
+        <p style="margin:0 0 8px;"><strong>1. 帳號登入、購買點數與異動查詢</strong><br/>可使用 <strong>Email</strong> 或 <strong>LINE 帳號</strong>註冊登入。點數每點 NT$ 100，每次購買 20 點 NT$ 2,000（效期 3 個月）。請匯款至 <strong>台新銀行（812）帳號 2054-10100-34286</strong>，再至「<strong>💳 匯款購課與明細</strong>」輸入帳號末五碼送出（亦可一鍵複製帳號與 LINE 通知老師對帳）；下方可依項目（購買入點、約課扣點、取消退點、老師調整）與時間區間查詢明細。<br/><span class="muted">（若原本仍有剩餘點數，加購核發後會與新點數合併，效期一併自核發日起展延 3 個月。）</span></p>
         <p style="margin:0 0 8px;"><strong>2. 選課預約、候補與行事曆</strong><br/>在「<strong>📅 近期課表</strong>」點選「立即預約」會依該堂設定扣除點數（0.5–5 點）；若已額滿可「加入候補」（每堂候補上限為開班人數 <strong>30% 無條件進位</strong>，<strong>候補時不先扣點</strong>）。預約或候補後皆可一鍵加入 Google / Apple 行事曆。</p>
         <p style="margin:0 0 8px;"><strong>3. 到教室報到、過往預約與上課紀錄</strong><br/>• <strong>自己掃教室碼</strong>：點右上角「<strong>📷 掃碼報到</strong>」（或用手機相機／LINE）掃描教室現場顯示的課程 QR Code。<br/>• <strong>給老師掃個人碼</strong>：至「<strong>🎫 我的預約 / 報到碼</strong>」點「出示報到 QR Code」讓老師掃描。<br/>• <strong>過往預約與上課紀錄</strong>：課程時間結束後，「我的預約」會自動更新為「已報到」或「未報到」，可單筆刪除或一鍵清除過往預約；所有歷史明細與累計堂數皆會完整保留於「<strong>📚 上課紀錄</strong>」分頁。</p>
         <p style="margin:0;"><strong>4. 取消規則與系統通知</strong><br/>• <strong>開課 3 小時以前取消</strong>：取消者退還該堂點數；遞補上的候補學員<strong>視同正式學員，會馬上扣點</strong>並收到 Email 通知。<br/>• <strong>開課前 3 小時內取消</strong>：取消者<strong>不退點</strong>；候補學員<strong>先不扣點</strong>，直到<strong>現場報到完成才扣點</strong>（未報到不扣點）。<br/>• <strong>課程異動／取消／公告</strong>：若有調課、取消退點或系統公告，首頁會顯示「<strong>🔔 系統公告通知</strong>」並同步寄發 Email。</p>
@@ -783,12 +792,12 @@
 
   <script>
     // 請將以下兩行替換為你的 Supabase Project URL 與 anon public 金鑰
-    const DEFAULT_SUPABASE_URL = "https://sdgfbslgutxfwktihkhp.supabase.co";
-    const DEFAULT_SUPABASE_ANON_KEY = "sb_publishable_6J6jc_GLp0l1iCLu3ViVig_WHo31zXe";
+    const DEFAULT_SUPABASE_URL = "https://你的專案ID.supabase.co";
+    const DEFAULT_SUPABASE_ANON_KEY = "你的_ANON_PUBLIC_KEY";
     // 選填：若要一鍵直接開啟特定 LINE 官方帳號對話，請填入 @ 開頭的官方帳號 ID（留空則由 LINE 選擇傳送對象）
     const LINE_OA_ID = "";
     // 選填：若啟用「LINE 帳號登入／註冊」，請填入 LINE Developers 的 LINE Login Channel ID
-    const LINE_CHANNEL_ID = "2013190684";
+    const LINE_CHANNEL_ID = "";
 
     let supabaseClient = null;
     let currentUser = null;
@@ -1431,6 +1440,15 @@
         showToast('已取消候補', 'success');
       }
       await refreshAllData();
+    }
+
+    function copyBankAccount() {
+      const acc = '20541010034286';
+      if (navigator.clipboard?.writeText) {
+        navigator.clipboard.writeText(acc).then(() => showToast('已複製匯款帳號：20541010034286', 'success'));
+      } else {
+        showToast('匯款帳號：2054-10100-34286');
+      }
     }
 
     function copyLineNotifyText() {
