@@ -330,6 +330,12 @@
 
       <!-- 學員端 -->
       <div id="member-section">
+        <div id="member-notifications-card" class="card hidden" style="border-left:4px solid var(--primary);background:#f9fbf9;">
+          <div class="row" style="margin-bottom:8px;">
+            <h3 style="margin:0;color:var(--primary);">🔔 最新系統通知</h3>
+          </div>
+          <div id="member-notifications-list"></div>
+        </div>
         <div class="card">
           <div class="row">
             <div>
@@ -383,6 +389,7 @@
           <button class="tab-btn" onclick="switchAdminTab('preview', this)">📅 課表預覽與編輯</button>
           <button class="tab-btn" onclick="switchAdminTab('create-class', this)">➕ 開設新課程與類型</button>
           <button class="tab-btn" onclick="switchAdminTab('transfers', this)">💰 匯款對帳與點數管理</button>
+          <button class="tab-btn" onclick="switchAdminTab('notifications', this)">🔔 系統通知與公告</button>
         </div>
 
         <div id="admin-tab-roster">
@@ -488,6 +495,32 @@
             </div>
           </div>
         </div>
+        <div id="admin-tab-notifications" class="hidden">
+          <div class="card">
+            <h3>📢 發布系統通知（同時可 Email 通知全體學員）</h3>
+            <div class="row" style="margin-bottom:10px;justify-content:flex-start;">
+              <button type="button" class="btn btn-outline btn-sm" onclick="fillNoticeTemplate('schedule')">帶入：本月課表開放預約</button>
+              <button type="button" class="btn btn-outline btn-sm" onclick="fillNoticeTemplate('rule')">帶入：系統規則更新通知</button>
+            </div>
+            <div class="form-group">
+              <label>通知標題</label>
+              <input id="sys-notice-title" type="text" placeholder="例如：12 月份新課表開放預約 / 系統功能更新" />
+            </div>
+            <div class="form-group">
+              <label>異動或通知內容</label>
+              <textarea id="sys-notice-content" rows="4" style="width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:10px;font-family:inherit;font-size:0.95rem;" placeholder="請輸入要公告給學員的資訊或系統異動內容..."></textarea>
+            </div>
+            <label style="display:flex;align-items:center;gap:8px;margin-bottom:12px;font-size:0.9rem;cursor:pointer;">
+              <input id="sys-notice-send-email" type="checkbox" checked style="width:auto;" />
+              <span>同時以 Email 通知全體學員</span>
+            </label>
+            <button class="btn btn-primary" onclick="adminPublishNotification()">發布系統通知</button>
+          </div>
+          <div class="card">
+            <h3>已發布的系統通知</h3>
+            <div id="admin-notifications-list"></div>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -558,6 +591,14 @@
           <label>授課老師</label>
           <input id="edit-class-instructor" type="text" required />
         </div>
+        <div class="form-group">
+          <label>異動項目／原因（留空將自動帶入變更項目）</label>
+          <input id="edit-class-reason" type="text" placeholder="例如：老師臨時調課、時間微調" />
+        </div>
+        <label style="display:flex;align-items:center;gap:8px;margin-bottom:10px;font-size:0.88rem;cursor:pointer;">
+          <input id="edit-class-notify" type="checkbox" checked style="width:auto;" />
+          <span>生成系統通知並以 Email 通知正取及候補學員</span>
+        </label>
         <div class="row" style="margin-top:14px;">
           <button type="button" class="btn btn-outline" style="flex:1;" onclick="closeEditClassModal()">取消</button>
           <button type="submit" id="save-edit-class-btn" class="btn btn-primary" style="flex:1;">儲存修改</button>
@@ -673,12 +714,33 @@
     </div>
   </div>
 
+  <!-- 取消/刪除課程 Modal -->
+  <div id="delete-class-modal" class="modal-backdrop">
+    <div class="modal">
+      <h3 style="color:#991b1b;">⚠️ 取消並刪除課程</h3>
+      <p id="delete-class-subtitle" class="muted"></p>
+      <input id="delete-class-id" type="hidden" />
+      <div class="form-group">
+        <label>取消原因（將顯示於退點明細與通知信中）</label>
+        <input id="delete-class-reason" type="text" value="課程停開取消" placeholder="例如：老師身體不適、場地維護" />
+      </div>
+      <label style="display:flex;align-items:center;gap:8px;margin-bottom:14px;font-size:0.88rem;cursor:pointer;">
+        <input id="delete-class-notify" type="checkbox" checked style="width:auto;" />
+        <span>自動退還正取點數、生成系統通知並 Email 通知正取及候補學員</span>
+      </label>
+      <div class="row">
+        <button type="button" class="btn btn-outline" style="flex:1;" onclick="closeDeleteClassModal()">返回</button>
+        <button type="button" id="confirm-delete-class-btn" class="btn btn-danger" style="flex:1;" onclick="confirmDeleteClass()">確認取消並退點</button>
+      </div>
+    </div>
+  </div>
+
   <div class="toast-container" id="toast-container"></div>
 
   <script>
     // 請將以下兩行替換為你的 Supabase Project URL 與 anon public 金鑰
-    const DEFAULT_SUPABASE_URL = "https://sdgfbslgutxfwktihkhp.supabase.co";
-    const DEFAULT_SUPABASE_ANON_KEY = "sb_publishable_6J6jc_GLp0l1iCLu3ViVig_WHo31zXe";
+    const DEFAULT_SUPABASE_URL = "https://你的專案ID.supabase.co";
+    const DEFAULT_SUPABASE_ANON_KEY = "你的_ANON_PUBLIC_KEY";
     // 選填：若要一鍵直接開啟特定 LINE 官方帳號對話，請填入 @ 開頭的官方帳號 ID（留空則由 LINE 選擇傳送對象）
     const LINE_OA_ID = "";
 
@@ -689,6 +751,7 @@
     let isAdminView = false;
     let allClasses = [];
     let allCategories = [];
+    let allNotifications = [];
     let guideShownThisSession = false;
     let myBookings = [];
     let allProfiles = [];
@@ -958,6 +1021,13 @@
         .order('created_at', { ascending: false });
       myBookings = bookings || [];
 
+      const { data: notifs } = await supabaseClient
+        .from('system_notifications')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(15);
+      allNotifications = notifs || [];
+      renderMemberNotifications();
       renderSchedule();
       renderMyBookings();
       await loadCreditLogs();
@@ -987,7 +1057,7 @@
         } else if (started) {
           actionHtml = `<span class="badge badge-gray">課程已開始</span>`;
         } else if (isFull) {
-          actionHtml = `<button class="btn btn-warn-outline btn-sm" onclick="bookClass('${c.id}')">加入候補（報到才扣 ${c.credits_cost || 1} 點）</button>`;
+          actionHtml = `<button class="btn btn-warn-outline btn-sm" onclick="bookClass('${c.id}')">加入候補（上限 ${Math.ceil(c.capacity * 0.3)} 人，報到才扣 ${c.credits_cost || 1} 點）</button>`;
         } else {
           actionHtml = `<button class="btn btn-primary btn-sm" onclick="bookClass('${c.id}')">立即預約（扣 ${c.credits_cost || 1} 點）</button>`;
         }
@@ -1173,7 +1243,7 @@
     }
 
     function switchAdminTab(tab, btn) {
-      ['roster', 'preview', 'create-class', 'transfers'].forEach(t => {
+      ['roster', 'preview', 'create-class', 'transfers', 'notifications'].forEach(t => {
         document.getElementById(`admin-tab-${t}`).classList.toggle('hidden', t !== tab);
       });
       btn.parentElement.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
@@ -1207,6 +1277,7 @@
       renderAdminPreview();
       await loadAdminRoster();
       renderAdminMembersCredits();
+      renderAdminNotifications();
       await loadAdminTransfers();
     }
 
@@ -1313,7 +1384,7 @@
         if (started) {
           studentPreviewBtn = '<span class="badge badge-gray">課程已開始</span>';
         } else if (isFull) {
-          studentPreviewBtn = `<button class="btn btn-warn-outline btn-sm" disabled>加入候補（報到才扣 ${c.credits_cost || 1} 點）</button>`;
+          studentPreviewBtn = `<button class="btn btn-warn-outline btn-sm" disabled>加入候補（上限 ${Math.ceil(c.capacity * 0.3)} 人）</button>`;
         } else {
           studentPreviewBtn = `<button class="btn btn-primary btn-sm" disabled>立即預約（扣 ${c.credits_cost || 1} 點）</button>`;
         }
@@ -1357,6 +1428,8 @@
       catSel.innerHTML = cats.map(name => `<option value="${name}">${name}</option>`).join('');
       catSel.value = c.category;
 
+      document.getElementById('edit-class-reason').value = '';
+      document.getElementById('edit-class-notify').checked = true;
       document.getElementById('edit-class-modal').classList.add('open');
     }
 
@@ -1368,48 +1441,233 @@
       e.preventDefault();
       const classId = document.getElementById('edit-class-id').value;
       const c = allClasses.find(x => x.id === classId);
-      const capacity = parseInt(document.getElementById('edit-class-capacity').value, 10);
-      if (c && capacity < c.booked_count) {
+      const newTitle = document.getElementById('edit-class-title').value.trim();
+      const newCat = document.getElementById('edit-class-category').value;
+      const newStartIso = new Date(document.getElementById('edit-class-start').value).toISOString();
+      const newDur = parseInt(document.getElementById('edit-class-duration').value, 10) || 60;
+      const rawCap = parseInt(document.getElementById('edit-class-capacity').value, 10);
+      const newCap = Math.min(50, Math.max(1, rawCap || 18));
+      const newCost = parseFloat(document.getElementById('edit-class-cost').value) || 1;
+      const newInst = document.getElementById('edit-class-instructor').value.trim();
+
+      if (c && newCap < c.booked_count) {
         return showToast(`目前已有 ${c.booked_count} 人預約，人數上限不可低於已預約人數`, 'error');
       }
+
+      // 自動比對異動項目
+      const diffs = [];
+      if (c) {
+        if (c.title !== newTitle) diffs.push(`課名改為「${newTitle}」`);
+        if (c.category !== newCat) diffs.push(`類型改為「${newCat}」`);
+        if (new Date(c.starts_at).getTime() !== new Date(newStartIso).getTime()) diffs.push(`時間改為 ${formatDateTime(newStartIso)}`);
+        if (c.duration_minutes !== newDur) diffs.push(`時長改為 ${newDur} 分鐘`);
+        if (c.capacity !== newCap) diffs.push(`人數上限改為 ${newCap} 人`);
+        if (Number(c.credits_cost) !== newCost) diffs.push(`點數改為 ${newCost} 點`);
+        if (c.instructor_name !== newInst) diffs.push(`老師改為 ${newInst}`);
+      }
+      const customReason = document.getElementById('edit-class-reason').value.trim();
+      const autoSummary = diffs.length ? diffs.join('、') : '課程資訊更新';
+      const finalReason = customReason ? `${customReason}（${autoSummary}）` : autoSummary;
+      const shouldNotify = document.getElementById('edit-class-notify').checked;
+
       const btn = document.getElementById('save-edit-class-btn');
       btn.disabled = true;
       btn.textContent = '儲存中...';
 
       const { error } = await supabaseClient.from('classes').update({
-        title: document.getElementById('edit-class-title').value.trim(),
-        category: document.getElementById('edit-class-category').value,
-        starts_at: new Date(document.getElementById('edit-class-start').value).toISOString(),
-        duration_minutes: parseInt(document.getElementById('edit-class-duration').value, 10) || 60,
-        capacity: Math.min(50, Math.max(1, capacity || 18)),
-        credits_cost: parseFloat(document.getElementById('edit-class-cost').value) || 1,
-        instructor_name: document.getElementById('edit-class-instructor').value.trim()
+        title: newTitle,
+        category: newCat,
+        starts_at: newStartIso,
+        duration_minutes: newDur,
+        capacity: newCap,
+        credits_cost: newCost,
+        instructor_name: newInst
       }).eq('id', classId);
 
       btn.disabled = false;
       btn.textContent = '儲存修改';
 
       if (error) return showToast('修改失敗：' + error.message, 'error');
+
+      if (shouldNotify) {
+        await supabaseClient.from('system_notifications').insert({
+          title: `課程異動：${newTitle}`,
+          content: `上課時間：${formatDateTime(newStartIso)}\n異動內容：${finalReason}`,
+          category: 'class_update',
+          created_by: currentUser.id
+        });
+        const { data: targets } = await supabaseClient.rpc('admin_get_class_notify_targets', { p_class_id: classId });
+        if (Array.isArray(targets) && targets.length) {
+          supabaseClient.functions.invoke('notify-waitlist-email', {
+            body: {
+              event_type: 'class_updated',
+              recipients: targets,
+              class_title: newTitle,
+              class_starts_at: newStartIso,
+              reason: finalReason
+            }
+          }).catch(() => {});
+        }
+      }
+
       closeEditClassModal();
-      showToast('課程內容已更新！', 'success');
+      showToast(shouldNotify ? '課程已更新，並已發布系統通知與寄信！' : '課程內容已更新！', 'success');
       await refreshAllData();
     }
 
-    async function adminDeleteClassById(classId) {
-      if (!confirm('確定要刪除此課程嗎？系統將自動退還所有正取學員該堂點數。')) return;
-      const { error } = await supabaseClient.rpc('admin_delete_class', { p_class_id: classId });
+    function adminDeleteClassById(classId) {
+      const c = allClasses.find(x => x.id === classId);
+      document.getElementById('delete-class-id').value = classId;
+      document.getElementById('delete-class-subtitle').textContent = c
+        ? `${c.title}（${formatDateTime(c.starts_at)}）`
+        : '';
+      document.getElementById('delete-class-reason').value = '課程停開取消';
+      document.getElementById('delete-class-notify').checked = true;
+      document.getElementById('delete-class-modal').classList.add('open');
+    }
+
+    function closeDeleteClassModal() {
+      document.getElementById('delete-class-modal').classList.remove('open');
+    }
+
+    async function confirmDeleteClass() {
+      const classId = document.getElementById('delete-class-id').value;
+      const reason = document.getElementById('delete-class-reason').value.trim() || '課程停開取消';
+      const shouldNotify = document.getElementById('delete-class-notify').checked;
+
+      const btn = document.getElementById('confirm-delete-class-btn');
+      btn.disabled = true;
+      btn.textContent = '處理中...';
+
+      const { data, error } = await supabaseClient.rpc('admin_delete_class', {
+        p_class_id: classId,
+        p_reason: reason
+      });
+
+      btn.disabled = false;
+      btn.textContent = '確認取消並退點';
+
       if (error) return showToast(error.message, 'error');
-      showToast('課程已刪除並完成退點', 'success');
+
+      if (shouldNotify && data) {
+        await supabaseClient.from('system_notifications').insert({
+          title: `課程取消：${data.class_title}`,
+          content: `原訂時間：${formatDateTime(data.class_starts_at)}\n取消原因：${data.reason}\n正取學員已自動退還 ${data.cost} 點。`,
+          category: 'class_cancel',
+          created_by: currentUser.id
+        });
+        if (Array.isArray(data.targets) && data.targets.length) {
+          supabaseClient.functions.invoke('notify-waitlist-email', {
+            body: {
+              event_type: 'class_cancelled',
+              recipients: data.targets,
+              class_title: data.class_title,
+              class_starts_at: data.class_starts_at,
+              cost: data.cost,
+              reason: data.reason
+            }
+          }).catch(() => {});
+        }
+      }
+
+      closeDeleteClassModal();
+      showToast('課程已取消刪除、完成退點並發送通知！', 'success');
       await refreshAllData();
     }
 
-    async function adminDeleteSelectedClass() {
+    function adminDeleteSelectedClass() {
       const classId = document.getElementById('admin-class-select').value;
       if (!classId) return;
-      if (!confirm('確定要刪除此課程嗎？系統將自動退還所有正取學員該堂點數。')) return;
-      const { error } = await supabaseClient.rpc('admin_delete_class', { p_class_id: classId });
+      adminDeleteClassById(classId);
+    }
+
+    function renderMemberNotifications() {
+      const card = document.getElementById('member-notifications-card');
+      const list = document.getElementById('member-notifications-list');
+      if (!card || !list) return;
+      if (!allNotifications.length) {
+        card.classList.add('hidden');
+        return;
+      }
+      card.classList.remove('hidden');
+      list.innerHTML = allNotifications.slice(0, 5).map(n => `
+        <div style="padding:8px 0;border-bottom:1px solid var(--border);">
+          <div class="row">
+            <strong>${n.title}</strong>
+            <span class="muted" style="font-size:0.78rem;">${formatDateTime(n.created_at)}</span>
+          </div>
+          <div class="muted" style="white-space:pre-line;margin-top:2px;">${n.content}</div>
+        </div>
+      `).join('');
+    }
+
+    function renderAdminNotifications() {
+      const list = document.getElementById('admin-notifications-list');
+      if (!list) return;
+      if (!allNotifications.length) {
+        list.innerHTML = '<div class="muted">目前尚未發布任何系統通知。</div>';
+        return;
+      }
+      list.innerHTML = allNotifications.map(n => `
+        <div class="list-item row">
+          <div style="flex:1;">
+            <strong>${n.title}</strong>
+            <div class="muted" style="white-space:pre-line;margin:4px 0;">${n.content}</div>
+            <div class="muted" style="font-size:0.78rem;">${formatDateTime(n.created_at)}</div>
+          </div>
+          <button class="btn btn-danger-outline btn-sm" onclick="adminDeleteNotification('${n.id}')">刪除</button>
+        </div>
+      `).join('');
+    }
+
+    function fillNoticeTemplate(type) {
+      if (type === 'schedule') {
+        document.getElementById('sys-notice-title').value = '本月新課表已開放預約';
+        document.getElementById('sys-notice-content').value = '各位學員好，本月各時段瑜伽課程已上架完成，歡迎登入系統預約卡位！';
+      } else {
+        document.getElementById('sys-notice-title').value = '系統規則與功能更新通知';
+        document.getElementById('sys-notice-content').value = '系統已更新最新候補規則與通知功能：每堂候補上限為開班人數 30%（無條件進位），課程異動或取消皆會同步寄發 Email 通知。';
+      }
+    }
+
+    async function adminPublishNotification() {
+      const title = document.getElementById('sys-notice-title').value.trim();
+      const content = document.getElementById('sys-notice-content').value.trim();
+      const sendEmail = document.getElementById('sys-notice-send-email').checked;
+      if (!title || !content) return showToast('請填寫通知標題與內容', 'error');
+
+      const { error } = await supabaseClient.from('system_notifications').insert({
+        title,
+        content,
+        category: 'system',
+        created_by: currentUser.id
+      });
+      if (error) return showToast('發布失敗：' + error.message, 'error');
+
+      if (sendEmail) {
+        const { data: members } = await supabaseClient.rpc('admin_get_all_member_emails');
+        if (Array.isArray(members) && members.length) {
+          supabaseClient.functions.invoke('notify-waitlist-email', {
+            body: {
+              event_type: 'system_notice',
+              recipients: members,
+              notice_title: title,
+              notice_content: content
+            }
+          }).catch(() => {});
+        }
+      }
+
+      document.getElementById('sys-notice-title').value = '';
+      document.getElementById('sys-notice-content').value = '';
+      showToast(sendEmail ? '已發布系統通知並寄送 Email 給全體學員！' : '已發布系統通知！', 'success');
+      await refreshAllData();
+    }
+
+    async function adminDeleteNotification(id) {
+      const { error } = await supabaseClient.from('system_notifications').delete().eq('id', id);
       if (error) return showToast(error.message, 'error');
-      showToast('課程已刪除並完成退點', 'success');
+      showToast('已刪除該則通知');
       await refreshAllData();
     }
 
