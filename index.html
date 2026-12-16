@@ -61,6 +61,57 @@
       font-size: 0.85rem;
       opacity: 0.9;
     }
+    .nav-menu-wrap {
+      position: relative;
+    }
+    .nav-drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.38);
+      z-index: 8000;
+      display: none;
+    }
+    .nav-drawer-backdrop.open { display: block; }
+    .nav-drawer {
+      position: fixed;
+      top: 0;
+      left: 0;
+      bottom: 0;
+      width: min(86vw, 320px);
+      background: #ffffff;
+      z-index: 8100;
+      box-shadow: 4px 0 24px rgba(0, 0, 0, 0.18);
+      padding: 18px 16px 28px;
+      overflow-y: auto;
+      transform: translateX(-105%);
+      transition: transform 0.2s ease;
+    }
+    .nav-drawer.open { transform: translateX(0); }
+    .nav-group-title {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--muted);
+      margin: 14px 0 6px;
+      padding-bottom: 4px;
+      border-bottom: 1px solid var(--border);
+    }
+    .nav-item-btn {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border: none;
+      background: transparent;
+      border-radius: 10px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: var(--text);
+      cursor: pointer;
+      text-align: left;
+      margin-bottom: 4px;
+    }
+    .nav-item-btn:hover { background: var(--primary-soft); color: var(--primary-dark); }
     .header-actions {
       display: flex;
       flex-wrap: wrap;
@@ -316,28 +367,69 @@
         <button type="button" class="btn" style="width:100%;justify-content:center;background:#06C755;color:#ffffff;" onclick="loginWithLine()">
           <span>💬</span> 使用 LINE 帳號登入／註冊
         </button>
+        <div style="text-align:center;margin-top:12px;">
+          <button type="button" class="btn btn-sm" style="background:none;color:var(--muted);text-decoration:underline;" onclick="openSupportModal()">🎧 需要協助？聯絡客服信箱 / LINE 線上客服</button>
+        </div>
       </div>
     </div>
 
     <!-- 主系統畫面 -->
     <div id="app-view" class="hidden">
       <header>
-        <div>
-          <h1>SHAKE YOGA</h1>
-          <div class="sub" id="user-greeting">載入中...</div>
+        <div style="display:flex;align-items:center;gap:12px;">
+          <button type="button" class="btn btn-light" style="padding:8px 12px;font-size:1rem;" onclick="toggleNavDrawer(true)">☰ 選單</button>
+          <div>
+            <h1>SHAKE YOGA</h1>
+            <div class="sub" id="user-greeting">載入中...</div>
+          </div>
         </div>
         <div class="header-actions">
           <button id="role-switch-btn" class="btn btn-light btn-sm hidden" onclick="toggleAdminView()">切換老師管理端</button>
-          <button class="btn btn-light btn-sm" onclick="openGuideModal(true)">📖 使用說明</button>
           <button class="btn btn-light btn-sm" onclick="openScannerModal('student')">📷 掃碼報到</button>
-          <button class="btn btn-light btn-sm" onclick="openEditNameModal(false)">✏️ 修改姓名</button>
-          <button class="btn btn-light btn-sm" onclick="openChangePasswordModal()">🔑 更改密碼</button>
-          <button class="btn btn-light btn-sm" onclick="handleLogout()">登出</button>
         </div>
       </header>
 
+      <!-- 左上角展開式功能選單 -->
+      <div id="nav-drawer-backdrop" class="nav-drawer-backdrop" onclick="toggleNavDrawer(false)"></div>
+      <nav id="nav-drawer" class="nav-drawer" aria-label="主選單">
+        <div class="row" style="margin-bottom:8px;">
+          <strong style="font-size:1.1rem;color:var(--primary);">SHAKE YOGA 選單</strong>
+          <button type="button" class="btn btn-outline btn-sm" onclick="toggleNavDrawer(false)">✕ 關閉</button>
+        </div>
+
+        <div class="nav-group-title">📖 使用說明及課程表</div>
+        <button type="button" class="nav-item-btn" onclick="navGoMemberTab('schedule')">📅 近期課表</button>
+        <button type="button" class="nav-item-btn" onclick="toggleNavDrawer(false);openGuideModal(true);">📖 使用說明（操作指南）</button>
+
+        <div class="nav-group-title">🎫 預約報到</div>
+        <button type="button" class="nav-item-btn" onclick="toggleNavDrawer(false);openScannerModal('student');">📷 掃碼報到</button>
+        <button type="button" class="nav-item-btn" onclick="navGoMemberTab('my-bookings')">🎫 我的預約 / 報到碼</button>
+        <button type="button" class="nav-item-btn" onclick="navGoMemberTab('class-history')">📚 上課紀錄</button>
+
+        <div class="nav-group-title">👤 會員帳密管理</div>
+        <button type="button" class="nav-item-btn" onclick="toggleNavDrawer(false);openEditNameModal(false);">✏️ 修改點名姓名</button>
+        <button type="button" class="nav-item-btn" onclick="toggleNavDrawer(false);openChangePasswordModal();">🔑 更改登入密碼</button>
+
+        <div class="nav-group-title">💳 點數及匯款管理</div>
+        <button type="button" class="nav-item-btn" onclick="navGoMemberTab('credits')">💳 匯款購課與明細</button>
+
+        <div id="nav-admin-group" class="hidden">
+          <div class="nav-group-title">🧘 老師管理功能</div>
+          <button type="button" class="nav-item-btn" onclick="navGoAdminTab('roster')">📋 今日點名與 QR 報到</button>
+          <button type="button" class="nav-item-btn" onclick="navGoAdminTab('preview')">📅 課表預覽與編輯</button>
+          <button type="button" class="nav-item-btn" onclick="navGoAdminTab('create-class')">➕ 開設新課程與類型</button>
+          <button type="button" class="nav-item-btn" onclick="navGoAdminTab('transfers')">💰 匯款對帳與點數管理</button>
+          <button type="button" class="nav-item-btn" onclick="navGoAdminTab('notifications')">🔔 系統通知與公告</button>
+        </div>
+
+        <div class="nav-group-title">🎧 客服與登出</div>
+        <button type="button" class="nav-item-btn" onclick="toggleNavDrawer(false);openSupportModal();">🎧 客服信箱 / LINE 線上客服</button>
+        <button type="button" class="nav-item-btn" style="color:#991b1b;" onclick="toggleNavDrawer(false);handleLogout();">🚪 登出系統</button>
+      </nav>
+
       <!-- 學員端 -->
       <div id="member-section">
+        <div id="member-expiry-banner" class="card hidden" style="border-left:4px solid #d97706;background:#fffbeb;padding:12px 16px;"></div>
         <div id="member-notifications-card" class="card hidden" style="border-left:4px solid var(--primary);background:#f9fbf9;">
           <div class="row" style="margin-bottom:8px;">
             <h3 style="margin:0;color:var(--primary);">🔔 最新系統通知</h3>
@@ -349,7 +441,7 @@
             <div>
               <div class="muted">目前可用點數</div>
               <div style="font-size:1.5rem;font-weight:700;color:var(--primary);" id="member-credits">0 點</div>
-              <div class="muted" id="member-expiry">效期：尚未購課</div>
+              <div class="muted" id="member-expiry">點數無使用期限（永久有效）</div>
             </div>
             <div style="text-align:right;font-size:0.82rem;color:var(--muted);max-width:440px;">
               • 每點 NT$ 100（單次購買 20 點），每堂依設定扣 0.5–5 點<br/>
@@ -372,7 +464,7 @@
         <div id="member-tab-credits" class="hidden">
           <div class="card">
             <h3>購買點數儲值（每點 NT$ 100 / 每次 20 點 / NT$ 2,000）</h3>
-            <p class="muted">請先匯款 NT$ 2,000 至下方指定銀行帳戶，再填寫您匯出帳號的後五碼送出，由 Vincent 老師對帳後核發 20 點（效期 3 個月）。</p>
+            <p class="muted">請先匯款 NT$ 2,000 至下方指定銀行帳戶，再填寫您匯出帳號的後五碼送出，由 Vincent 老師對帳後核發 20 點（點數無使用期限，永久有效）。</p>
             <div style="background:#edf7f2;border:1px solid #ccebd9;border-radius:10px;padding:12px 14px;margin-bottom:14px;">
               <div class="row">
                 <div style="line-height:1.7;">
@@ -727,8 +819,8 @@
       <h3 style="color:var(--primary);margin-bottom:8px;">📖 SHAKE YOGA 學員操作指南</h3>
       <p class="muted" style="margin-top:0;">歡迎來到 SHAKE YOGA！以下為快速上手說明：</p>
       <div class="list-item" style="font-size:0.9rem;line-height:1.65;">
-        <p style="margin:0 0 8px;"><strong>1. 帳號登入、購買點數與異動查詢</strong><br/>可使用 <strong>Email</strong> 或 <strong>LINE 帳號</strong>註冊登入（使用 LINE 登入後可隨時點右上角「<strong>✏️ 修改姓名</strong>」更改顯示於點名名單的姓名，方便老師辨識）。點數每點 NT$ 100，每次購買 20 點 NT$ 2,000（效期 3 個月）。請匯款至 <strong>台新銀行（812）帳號 2054-10100-34286</strong>，再至「<strong>💳 匯款購課與明細</strong>」輸入帳號末五碼送出，系統會自動寄送 Email 通知老師（亦可一鍵複製帳號與 LINE 通知老師對帳）；下方可依項目（購買入點、約課扣點、取消退點、老師調整）與時間區間查詢明細。<br/><span class="muted">（若原本仍有剩餘點數，加購核發後會與新點數合併，效期一併自核發日起展延 3 個月。）</span></p>
-        <p style="margin:0 0 8px;"><strong>2. 選課預約、候補與行事曆</strong><br/>在「<strong>📅 近期課表</strong>」點選「立即預約」會依該堂設定扣除點數（0.5–5 點）；若已額滿可「加入候補」（每堂候補上限為開班人數 <strong>30% 無條件進位</strong>，<strong>候補時不先扣點</strong>）。預約或候補後皆可一鍵加入 Google / Apple 行事曆。</p>
+        <p style="margin:0 0 8px;"><strong>1. 帳號登入、購買點數與異動查詢</strong><br/>可使用 <strong>Email</strong> 或 <strong>LINE 帳號</strong>註冊登入。點選左上角「<strong>☰ 選單</strong>」即可展開所有功能（使用說明及課表、預約報到、會員帳密管理、點數及匯款管理、線上客服與登出）；LINE 登入後可至選單「<strong>✏️ 修改點名姓名</strong>」更改顯示姓名。點數每點 NT$ 100，每次購買 20 點 NT$ 2,000（點數無使用期限，永久有效）。請匯款至 <strong>台新銀行（812）帳號 2054-10100-34286</strong>，再至「<strong>💳 匯款購課與明細</strong>」輸入帳號末五碼送出，系統會自動寄送 Email 通知老師（亦可一鍵複製帳號與 LINE 通知老師對帳）；下方可依項目（購買入點、約課扣點、取消退點、老師調整）與時間區間查詢明細。</p>
+        <p style="margin:0 0 8px;"><strong>2. 選課預約、候補與行事曆</strong><br/>在「<strong>📅 近期課表</strong>」點選「立即預約」會依該堂設定扣除點數（0.5–5 點）；若已額滿可「加入候補」（每堂候補上限為開班人數 <strong>30% 無條件進位</strong>，<strong>候補時不先扣點</strong>）。預約或候補後皆可點擊「<strong>📱 一鍵加入手機行事曆</strong>」（免登入 Gmail，手機直接匯入）。</p>
         <p style="margin:0 0 8px;"><strong>3. 到教室報到、過往預約與上課紀錄</strong><br/>• <strong>自己掃教室碼</strong>：點右上角「<strong>📷 掃碼報到</strong>」（或用手機相機／LINE）掃描教室現場顯示的課程 QR Code。<br/>• <strong>給老師掃個人碼</strong>：至「<strong>🎫 我的預約 / 報到碼</strong>」點「出示報到 QR Code」讓老師掃描。<br/>• <strong>過往預約與上課紀錄</strong>：課程時間結束後，「我的預約」會自動更新為「已報到」或「未報到」，可單筆刪除或一鍵清除過往預約；所有歷史明細與累計堂數皆會完整保留於「<strong>📚 上課紀錄</strong>」分頁。</p>
         <p style="margin:0;"><strong>4. 取消規則與系統通知</strong><br/>• <strong>開課 3 小時以前取消</strong>：取消者退還該堂點數；遞補上的候補學員<strong>視同正式學員，會馬上扣點</strong>並收到 Email 通知。<br/>• <strong>開課前 3 小時內取消</strong>：取消者<strong>不退點</strong>；候補學員<strong>先不扣點</strong>，直到<strong>現場報到完成才扣點</strong>（未報到不扣點）。<br/>• <strong>課程異動／取消／公告</strong>：若有調課、取消退點或系統公告，首頁會顯示「<strong>🔔 系統公告通知</strong>」並同步寄發 Email。</p>
       </div>
@@ -746,7 +838,7 @@
       <h3 style="color:var(--primary);margin-bottom:8px;">📖 SHAKE YOGA 老師端操作指南</h3>
       <p class="muted" style="margin-top:0;">Vincent 老師您好！老師帳號登入後會直接進入管理端（右上角仍可切換學員端預覽）：</p>
       <div class="list-item" style="font-size:0.9rem;line-height:1.65;">
-        <p style="margin:0 0 8px;"><strong>1. 匯款對帳、點數管理與購買紀錄查詢</strong><br/>至「<strong>💰 匯款對帳與點數管理</strong>」核對學員末五碼，點「確認收款並核發 +20 點」即自動入點並起算 3 個月效期（既有餘額會合併並一併展延）。下方「<strong>所有學員剩餘點數列表</strong>」可搜尋學員、加減點數、一鍵歸零或刪除學員；亦可於「<strong>📊 學員點數購買紀錄查詢</strong>」選擇時間區間，查詢個別學員或全體有購課學員的購買明細與點數總和，或於「<strong>🔔 系統通知與公告</strong>」選擇全部學員或超過 1 個月／3 個月／6 個月未上課學員寄發 Email 通知。</p>
+        <p style="margin:0 0 8px;"><strong>1. 匯款對帳、點數管理與購買紀錄查詢</strong><br/>至「<strong>💰 匯款對帳與點數管理</strong>」核對學員末五碼，點「確認收款並核發 +20 點」即自動入點（點數無使用期限，永久有效）。下方「<strong>所有學員剩餘點數列表</strong>」可搜尋學員、加減點數、一鍵歸零或刪除學員；亦可於「<strong>📊 學員點數購買紀錄查詢</strong>」選擇時間區間，查詢個別學員或全體有購課學員的購買明細與點數總和，或於「<strong>🔔 系統通知與公告</strong>」選擇全部學員或超過 1 個月／3 個月／6 個月未上課學員寄發 Email 通知（所有功能亦可從左上角「<strong>☰ 選單</strong>」快速切換）。</p>
         <p style="margin:0 0 8px;"><strong>2. 開課、排課、課程異動與取消退點通知</strong><br/>• 在「<strong>➕ 開設新課程與類型</strong>」可新增課程（1–50 人、0.5–5 點，候補上限自動為開班人數 30% 無條件進位）、勾選「<strong>🔁 重複建立至當月剩餘每週同時段</strong>」，或管理課程類型。<br/>• 在「<strong>📅 課表預覽與編輯</strong>」可一鍵複製當週課表至月底；點「<strong>✏️ 修改內容</strong>」或「<strong>🗑️ 刪除課程</strong>」時可填寫異動／取消原因（或自動帶入變更項目），系統會自動退還正取點數、生成系統通知並寄發 Email 給正取與候補學員。</p>
         <p style="margin:0 0 8px;"><strong>3. 課堂點名與雙向 QR Code 報到</strong><br/>至「<strong>📋 今日點名與 QR 報到</strong>」選好課程後，可顯示課程 QR Code 讓學員自掃、點擊「<strong>📷 掃描學員 QR Code</strong>」掃描學員個人碼，或直接於名單點擊「完成報到」與代為加退名單。</p>
         <p style="margin:0;"><strong>4. 候補與退點規則提醒</strong><br/>開課 3 小時前取消會自動遞補候補學員並扣點；開課前 3 小時內取消<strong>不退點</strong>，此時候補學員不先扣點，<strong>實際報到完成才扣點</strong>。</p>
@@ -759,16 +851,38 @@
     </div>
   </div>
 
-  <!-- 加入行事曆 Modal -->
+  <!-- 加入行事曆 Modal（手機優先，免登入 Gmail） -->
   <div id="calendar-modal" class="modal-backdrop">
-    <div class="modal" style="text-align:center;">
-      <h3 id="cal-modal-title" style="color:var(--primary);">📅 加入行事曆</h3>
-      <p id="cal-modal-subtitle" class="muted"></p>
-      <div style="display:flex;flex-direction:column;gap:10px;margin:16px 0;">
-        <a id="cal-google-link" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-primary" onclick="closeCalendarModal()">📆 加入 Google 行事曆</a>
-        <button type="button" class="btn btn-outline" onclick="downloadClassIcs()">🍎 下載 Apple / 手機行事曆 (.ics)</button>
+    <div class="modal" style="text-align:center;max-width:440px;">
+      <h3 id="cal-modal-title" style="color:var(--primary);font-size:1.2rem;">📅 加入手機行事曆</h3>
+      <p id="cal-modal-subtitle" style="font-size:0.98rem;line-height:1.5;color:var(--text);margin-bottom:14px;"></p>
+      <div style="display:flex;flex-direction:column;gap:12px;margin:16px 0;">
+        <button type="button" class="btn btn-primary" style="padding:14px 16px;font-size:1rem;" onclick="downloadClassIcs()">📱 一鍵加入手機行事曆（免登入）</button>
+        <div class="muted" style="font-size:0.84rem;margin-top:-6px;">iPhone / Android 皆支援，點擊後直接匯入內建行事曆，不需輸入 Google 帳密。</div>
+        <a id="cal-google-link" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-outline" style="padding:12px 16px;font-size:0.94rem;" onclick="closeCalendarModal()">📆 使用 Google 網頁版行事曆</a>
+        <div class="muted" style="font-size:0.8rem;margin-top:-6px;">（若手機瀏覽器未登入 Gmail 會要求登入授權，建議改用上方一鍵加入）</div>
       </div>
-      <button type="button" class="btn btn-sm" style="background:none;color:var(--muted);" onclick="closeCalendarModal()">暫時不用，關閉</button>
+      <button type="button" class="btn" style="background:#f3f4f6;color:var(--text);width:100%;padding:12px;" onclick="closeCalendarModal()">暫時不用，關閉</button>
+    </div>
+  </div>
+
+  <!-- 線上客服與信箱 Modal -->
+  <div id="support-modal" class="modal-backdrop">
+    <div class="modal" style="max-width:440px;">
+      <h3 style="color:var(--primary);margin-bottom:6px;">🎧 SHAKE YOGA 線上客服</h3>
+      <p class="muted" style="margin-top:0;">若對課程預約、點數使用或匯款對帳有任何疑問，歡迎透過以下方式聯繫 Vincent 老師：</p>
+      <div style="display:flex;flex-direction:column;gap:10px;margin:16px 0;">
+        <button type="button" class="btn" style="background:#06C755;color:#ffffff;padding:13px 16px;font-size:0.98rem;" onclick="openLineSupport()">💬 LINE 線上客服（直接聯繫老師）</button>
+        <div style="background:#f6f7f5;border:1px solid var(--border);border-radius:10px;padding:12px 14px;">
+          <div class="muted" style="font-size:0.82rem;">客服信箱</div>
+          <div style="font-weight:700;margin:4px 0 8px;word-break:break-all;" id="support-email-text"></div>
+          <div class="row" style="justify-content:flex-start;">
+            <a id="support-mailto-link" href="#" class="btn btn-outline btn-sm">📧 立即寄信</a>
+            <button type="button" class="btn btn-outline btn-sm" onclick="copySupportEmail()">📋 複製信箱</button>
+          </div>
+        </div>
+      </div>
+      <button type="button" class="btn" style="background:#f3f4f6;color:var(--text);width:100%;" onclick="closeSupportModal()">關閉</button>
     </div>
   </div>
 
@@ -826,12 +940,15 @@
 
   <script>
     // 請將以下兩行替換為你的 Supabase Project URL 與 anon public 金鑰
-    const DEFAULT_SUPABASE_URL = "https://sdgfbslgutxfwktihkhp.supabase.co";
-    const DEFAULT_SUPABASE_ANON_KEY = "sb_publishable_6J6jc_GLp0l1iCLu3ViVig_WHo31zXe";
+    const DEFAULT_SUPABASE_URL = "https://你的專案ID.supabase.co";
+    const DEFAULT_SUPABASE_ANON_KEY = "你的_ANON_PUBLIC_KEY";
     // 選填：若要一鍵直接開啟特定 LINE 官方帳號對話，請填入 @ 開頭的官方帳號 ID（留空則由 LINE 選擇傳送對象）
     const LINE_OA_ID = "";
     // 選填：若啟用「LINE 帳號登入／註冊」，請填入 LINE Developers 的 LINE Login Channel ID
-    const LINE_CHANNEL_ID = "2013190684";
+    const LINE_CHANNEL_ID = "";
+    // 客服信箱與線上客服 LINE 連結（可填入您的個人 LINE 加好友連結 https://line.me/ti/p/... 或官方帳號連結）
+    const SUPPORT_EMAIL = "rogertien1011@gmail.com";
+    const SUPPORT_LINE_URL = "";
 
     let supabaseClient = null;
     let currentUser = null;
@@ -1137,14 +1254,14 @@
       initialViewSet = true;
       document.getElementById('user-greeting').textContent = `${currentProfile.full_name}（${isAdmin ? 'Vincent 老師管理端' : '學員'}）`;
       document.getElementById('role-switch-btn').classList.toggle('hidden', !isAdmin);
+      document.getElementById('nav-admin-group')?.classList.toggle('hidden', !isAdmin);
       document.getElementById('role-switch-btn').textContent = isAdminView ? '切換學員端' : '切換老師管理端';
       document.getElementById('member-section').classList.toggle('hidden', isAdminView);
       document.getElementById('admin-section').classList.toggle('hidden', !isAdminView);
 
       document.getElementById('member-credits').textContent = `${currentProfile.credits} 點`;
-      document.getElementById('member-expiry').textContent = currentProfile.credits_expires_at
-        ? `效期至：${new Date(currentProfile.credits_expires_at).toLocaleDateString('zh-TW')}`
-        : '效期：尚未購課';
+      document.getElementById('member-expiry').textContent = '點數無使用期限（永久有效）';
+      document.getElementById('member-expiry-banner')?.classList.add('hidden');
 
       const { data: cats } = await supabaseClient
         .from('class_categories')
@@ -1634,6 +1751,67 @@
       }).join('');
     }
 
+
+    function toggleNavDrawer(open) {
+      const drawer = document.getElementById('nav-drawer');
+      const backdrop = document.getElementById('nav-drawer-backdrop');
+      if (!drawer || !backdrop) return;
+      drawer.classList.toggle('open', open);
+      backdrop.classList.toggle('open', open);
+    }
+
+    function navGoMemberTab(tab) {
+      toggleNavDrawer(false);
+      if (isAdminView) toggleAdminView();
+      const btn = document.querySelector(`#member-section .tabs .tab-btn[onclick*="'${tab}'"]`);
+      switchMemberTab(tab, btn || document.querySelector('#member-section .tabs .tab-btn'));
+    }
+
+    function navGoAdminTab(tab) {
+      toggleNavDrawer(false);
+      if (!isAdminView) toggleAdminView();
+      const btn = document.querySelector(`#admin-section .tabs .tab-btn[onclick*="'${tab}'"]`);
+      switchAdminTab(tab, btn || document.querySelector('#admin-section .tabs .tab-btn'));
+    }
+
+    function renderMemberExpiryBanner() {
+      document.getElementById('member-expiry-banner')?.classList.add('hidden');
+    }
+
+    function openSupportModal() {
+      const email = SUPPORT_EMAIL || 'rogertien1011@gmail.com';
+      document.getElementById('support-email-text').textContent = email;
+      document.getElementById('support-mailto-link').href = `mailto:${email}?subject=${encodeURIComponent('【SHAKE YOGA】學員客服詢問')}`;
+      document.getElementById('support-modal').classList.add('open');
+    }
+
+    function closeSupportModal() {
+      document.getElementById('support-modal').classList.remove('open');
+    }
+
+    function copySupportEmail() {
+      const email = SUPPORT_EMAIL || 'rogertien1011@gmail.com';
+      if (navigator.clipboard?.writeText) {
+        navigator.clipboard.writeText(email).then(() => showToast('已複製客服信箱：' + email, 'success'));
+      } else {
+        showToast('客服信箱：' + email);
+      }
+    }
+
+    function openLineSupport() {
+      const url = (typeof SUPPORT_LINE_URL === 'string' && SUPPORT_LINE_URL.trim()) ? SUPPORT_LINE_URL.trim() : '';
+      if (url) {
+        window.open(url, '_blank', 'noopener,noreferrer');
+        return;
+      }
+      const oaId = (typeof LINE_OA_ID === 'string' && LINE_OA_ID.trim()) ? LINE_OA_ID.trim() : '';
+      if (oaId) {
+        window.open(`https://line.me/R/ti/p/${encodeURIComponent(oaId)}`, '_blank', 'noopener,noreferrer');
+        return;
+      }
+      showToast('尚未設定老師 LINE 客服連結，請先使用下方客服信箱聯繫，或請老師於 index.html 填入 SUPPORT_LINE_URL', 'error');
+    }
+
     function switchMemberTab(tab, btn) {
       ['schedule', 'my-bookings', 'class-history', 'credits'].forEach(t => {
         document.getElementById(`member-tab-${t}`).classList.toggle('hidden', t !== tab);
@@ -2104,13 +2282,15 @@
       } else if (type === 'inactive') {
         document.getElementById('sys-notice-title').value = '好久不見！歡迎回來一起練瑜伽';
         document.getElementById('sys-notice-content').value = '好久沒在教室看到您了！近期已有最新課表開放預約，歡迎回來伸展放鬆、維持運動習慣。期待在 SHAKE YOGA 再見到您！';
+
       } else {
         document.getElementById('sys-notice-title').value = '系統規則與功能更新通知';
         document.getElementById('sys-notice-content').value = '系統已更新最新候補規則與通知功能：每堂候補上限為開班人數 30%（無條件進位），課程異動或取消皆會同步寄發 Email 通知。';
       }
     }
 
-    async function fetchNoticeTargetMembers(months) {
+    async function fetchNoticeTargetMembers(targetVal) {
+      const months = parseInt(targetVal || '0', 10);
       if (months > 0) {
         return await supabaseClient.rpc('admin_get_member_emails_by_inactivity', { p_months: months });
       }
@@ -2123,10 +2303,10 @@
 
     async function previewNoticeTargetCount() {
       const el = document.getElementById('sys-notice-target-preview');
-      const months = parseInt(document.getElementById('sys-notice-target')?.value || '0', 10);
+      const targetVal = document.getElementById('sys-notice-target')?.value || '0';
       if (!el || !supabaseClient) return;
       el.textContent = '計算符合人數中...';
-      const { data, error } = await fetchNoticeTargetMembers(months);
+      const { data, error } = await fetchNoticeTargetMembers(targetVal);
       if (error) {
         el.textContent = '（請先執行 migration_v5.sql 以啟用未上課區間篩選）';
         return;
@@ -2138,7 +2318,7 @@
     async function adminPublishNotification() {
       const title = document.getElementById('sys-notice-title').value.trim();
       const content = document.getElementById('sys-notice-content').value.trim();
-      const months = parseInt(document.getElementById('sys-notice-target')?.value || '0', 10);
+      const targetVal = document.getElementById('sys-notice-target')?.value || '0';
       const postBanner = document.getElementById('sys-notice-post-banner')?.checked ?? true;
       const sendEmail = document.getElementById('sys-notice-send-email').checked;
       if (!title || !content) return showToast('請填寫通知標題與內容', 'error');
@@ -2156,7 +2336,7 @@
 
       let emailSummary = '';
       if (sendEmail) {
-        const { data: members, error: membersErr } = await fetchNoticeTargetMembers(months);
+        const { data: members, error: membersErr } = await fetchNoticeTargetMembers(targetVal);
         if (membersErr) {
           emailSummary = `（取得名單失敗，請確認已執行 migration_v5.sql：${membersErr.message}）`;
         } else if (Array.isArray(members) && members.length) {
@@ -2527,9 +2707,6 @@
         return;
       }
       container.innerHTML = list.map(p => {
-        const exp = p.credits_expires_at
-          ? `效期至：${new Date(p.credits_expires_at).toLocaleDateString('zh-TW')}`
-          : '尚未設定效期';
         const roleTag = p.role === 'admin' ? '<span class="badge badge-gray">老師</span>' : '';
         const zeroBtn = p.credits > 0
           ? `<button class="btn btn-danger-outline btn-sm" onclick="adminZeroCredits('${p.id}', '${(p.full_name || '學員').replace(/'/g, "\'")}', ${p.credits})">🗑️ 歸零</button>`
@@ -2538,7 +2715,7 @@
           <div class="list-item row">
             <div>
               <strong>${p.full_name || '學員'}</strong> ${roleTag}
-              <div class="muted">剩餘：<strong style="color:var(--primary);">${p.credits} 點</strong> ・ ${exp}</div>
+              <div class="muted">剩餘：<strong style="color:var(--primary);">${p.credits} 點</strong></div>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
               <button class="btn btn-outline btn-sm" onclick="focusMemberPurchaseHistory('${p.id}')">📊 購買紀錄</button>
